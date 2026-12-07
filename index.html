@@ -1079,7 +1079,7 @@ function browserSay(text){
 /* ---------- personality ---------- */
 const COACH={
   f:{name:'نور', pitch:1.18, rate:0.98},
-  m:{name:'آدم', pitch:0.82, rate:0.92}
+  m:{name:'وليد', pitch:0.82, rate:0.92}
 };
 function coach(){ return S.gender==='m'?COACH.m:COACH.f; }
 const LINES={
@@ -1195,7 +1195,7 @@ const AVATAR_F=`<svg viewBox="0 0 120 120" role="img" aria-label="نور">
   <path d="M34 92c4-11 13-16 26-16s22 5 26 16" fill="#0f766e"/>
   <circle cx="30" cy="60" r="4" fill="#f3d3b8"/><circle cx="90" cy="60" r="4" fill="#f3d3b8"/>
 </svg>`;
-const AVATAR_M=`<svg viewBox="0 0 120 120" role="img" aria-label="آدم">
+const AVATAR_M=`<svg viewBox="0 0 120 120" role="img" aria-label="وليد">
   <defs><linearGradient id="bgm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fc7e8"/><stop offset="1" stop-color="#5f9fd6"/></linearGradient></defs>
   <rect width="120" height="120" rx="60" fill="url(#bgm)"/>
   <circle cx="60" cy="54" r="21" fill="#e8c3a0"/>
@@ -1224,7 +1224,7 @@ function renderOnboard(){
       </button>
       <button class="card pick" data-pick="m" style="text-align:center;border:2px solid transparent;cursor:pointer;padding:18px 10px">
         <div class="avatar" style="width:86px;height:86px;margin:0 auto 10px;border:0">${AVATAR_M}</div>
-        <b style="display:block;font-size:1.05rem">آدم</b>
+        <b style="display:block;font-size:1.05rem">وليد</b>
         <span class="small muted">مدرّس · ولد</span>
       </button>
     </div>
@@ -2108,8 +2108,8 @@ function gradeIt(){
 }
 
 /* ================= level final test + video task ================= */
-const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfxPTfITsRtVPLSaE35QT0wbJbmoVJKVkZfVOKC4wfYlgK99A/viewform';
-const FORM_ENTRY_LEVEL='1946826463'; /* entry.ID بتاع حقل المستوى */
+/* upload endpoint: the recording is the submission. Leave empty until an endpoint exists. */
+const UPLOAD_URL='';
 let vt={stream:null, rec:null, chunks:[], url:null, recording:false, lv:null};
 function renderLevelTest(lvCode){
   const lv=levelByCode(lvCode);
@@ -2129,10 +2129,6 @@ function renderLevelTest(lvCode){
       </ol>
     </div>
     ${vtWidgetHtml()}
-    <div class="wrap" style="margin-top:12px">
-      <button class="btn soft sm" data-vt="form">📤 افتح الفورم</button>
-      <button class="btn sm ${sent?'':'soft'}" data-vt="sent">${sent?'✅ تم الإرسال':'علّم إنك بعت'}</button>
-    </div>
   </div>`;
 }
 function vtFmt(ms){ const s=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
@@ -2150,6 +2146,7 @@ function vtWidgetHtml(){
     +   '<span id="vt-timer" class="chip" style="display:'+(rec?'inline-block':'none')+'">'+(rec?vtFmt(Date.now()-(vt.t0||Date.now())):'00:00')+'</span>'
     + '</div>'
     + '<div id="vt-live" style="margin-top:10px">'+(vt.url?vtPlayerHtml():'')+'</div>'
+    + (vt.url?'<div class="wrap" style="margin-top:12px"><button class="btn primary big" data-vt="plan">شوف البلان</button></div>':'')
     + '</div>';
 }
 function vtStartTimer(){ clearInterval(vt.timer); vt.t0=Date.now(); vt.timer=setInterval(function(){ const el=$('#vt-timer'); if(el) el.textContent=vtFmt(Date.now()-vt.t0); },250); }
@@ -2171,6 +2168,11 @@ async function vtStart(btn){
     vt.url=URL.createObjectURL(new Blob(vt.chunks,{type:'video/webm'}));
     vt.recording=false; vt.rec=null; vtStopTimer(); vtPaint(false);
     const live=$('#vt-live'); if(live) live.innerHTML=vtPlayerHtml();
+    const w=document.querySelector('.vt-widget');
+    if(w && !w.querySelector('[data-vt="plan"]')){
+      const d=document.createElement('div'); d.className='wrap'; d.style.marginTop='12px';
+      d.innerHTML='<button class="btn primary big" data-vt="plan">شوف البلان</button>'; w.appendChild(d);
+    }
   };
   vt.rec=mr; mr.start(250); vt.recording=true; vtPaint(true); vtStartTimer();
   const live=$('#vt-live');
@@ -2178,6 +2180,29 @@ async function vtStart(btn){
     live.innerHTML='<div class="small" style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="width:10px;height:10px;border-radius:50%;background:#e05a5a;display:inline-block"></span> جاري التسجيل… دوس «وقّف التسجيل» لما تخلص.</div>'
       +'<video id="vt-prev" autoplay muted playsinline style="width:100%;border-radius:12px;background:#000"></video>';
     const prev=$('#vt-prev'); if(prev) prev.srcObject=vt.stream;
+  }
+}
+async function vtSend(btn){
+  if(!vt.url){ toast('سجّل الأول، وبعدها شوف البلان.'); return; }
+  if(!UPLOAD_URL){
+    toast('الرفع لسه مش متظبط. التسجيل عندك — نزّله من الزرار اللي تحت.');
+    return;
+  }
+  const old=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='بيترفع…'; }
+  try{
+    const blob=await (await fetch(vt.url)).blob();
+    const lv=vt.lv||S.level;
+    const fd=new FormData(); fd.append('file',blob,'mawqif-'+lv+'-'+Date.now()+'.webm'); fd.append('level',lv);
+    const r=await fetch(UPLOAD_URL,{method:'POST',body:fd});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    LS.set('sentTask_'+lv,true);
+    const st=nextStep();
+    toast('اترفع ✓');
+    if(st) openUnit(st.lv.code,st.u.n); else go('path');
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent=old||'شوف البلان'; }
+    toast('الرفع مافيش. جرّب تاني أو نزّل التسجيل.');
   }
 }
 function vtStop(){
@@ -2189,18 +2214,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-vt]'); if(!b) return;
   const a=b.dataset.vt;
   if(a==='rec'){ if(vt.recording) vtStop(); else { vt.lv=S.level; vtStart(b); } return; }
-  if(a==='form'){
-    if(!FORM_URL){ toast('الفورم لسه بيتجهز. نزّل تسجيلك دلوقتي وهيشتغل قريب.'); return; }
-    const lv=vt.lv||S.level;
-    const u=FORM_ENTRY_LEVEL?FORM_URL+(FORM_URL.includes('?')?'&':'?')+'entry.'+FORM_ENTRY_LEVEL+'='+encodeURIComponent(lv):FORM_URL;
-    window.open(u,'_blank');
-    return;
-  }
-  if(a==='sent'){ const lv=vt.lv||S.level; LS.set('sentTask_'+lv,true);
-    const st=nextStep();
-    if(st){ toast('تمام. مهمة '+lv+' متسجلة. الخطوة الجاية: الوحدة '+st.u.n+' في '+st.lv.code); openUnit(st.lv.code,st.u.n); }
-    else { toast('تمام. مهمة '+lv+' متسجلة كمرسلة.'); go('home'); }
-    return; }
+  if(a==='plan'){ vtSend(b); return; }
 });
 
 /* ================= learn to write ================= */
@@ -2413,7 +2427,8 @@ function renderHome(){
     '<div class="hero2">'
       +'<div class="avatar">'+avatar()+'</div>'
       +'<div class="hero2-txt"><div class="hi">'+(S.name?('أهلاً '+S.name):'أهلاً بيك')+'</div>'
-      +'<div class="small muted">'+planLabel()+' · 🔥 '+(S.streak||0)+' يوم</div></div>'
+      +'<div class="small muted">'+planLabel()+' · 🔥 '+(S.streak||0)+' يوم</div>'
+      +'<div style="margin-top:6px"><button class="chip" data-act="gender" title="بدّل المدرّس">'+coach().name+' · بدّل المدرّس ›</button></div></div>'
     +'</div>'
     +'<div class="speech" id="nour-speech"><span class="name">'+coach().name+'</span>'+greet+'</div>'
     +cta
@@ -2502,7 +2517,6 @@ function renderLevel(){
       +'<div class="sec-h"><b>مهمة الكلام (فيديو)</b><span class="small muted">دقيقة واحدة</span></div>'
       +'<div class="card"><p class="small">اختار موضوع، اتكلم دقيقة من غير قراية، وسجّل نفسك.</p>'
       +vtWidgetHtml()
-      +'<div class="wrap" style="margin-top:12px"><button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'</div>';
     return;
   }
@@ -2864,7 +2878,6 @@ function renderLevel(){
       +'<div class="vt-topic"><b dir="ltr">2. Describe your hometown.</b><span class="small muted">بلدك: كبيرة ولا صغيرة، وإيه أكتر حاجة بتحبها فيها.</span></div>'
       +'<div class="vt-topic"><b dir="ltr">3. What do you do for work?</b><span class="small muted">شغلك أو دراستك، وإيه أصعب حاجة فيها.</span></div>'
       +vtWidgetHtml()
-      +'<div class="wrap" style="margin-top:12px"><button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'</div>';
     return;
   }
