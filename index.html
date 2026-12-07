@@ -2839,6 +2839,12 @@ document.addEventListener('click',function(e){
 document.addEventListener('click',function(e){
   if(e.target.closest('[data-plan]')) LS.set('startDecided',true);
 },true);
+
+/* missing helper used by the greeting lines (was never defined) */
+function pick(arr){
+  if(!Array.isArray(arr)||!arr.length) return '';
+  return arr[Math.floor(Math.random()*arr.length)];
+}
 </script>
 <script>
 document.getElementById('theme-btn').onclick=function(){
@@ -2849,4 +2855,4 @@ document.getElementById('theme-btn').onclick=function(){
 if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('nour:theme')); document.getElementById('theme-btn').textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }catch(e){} }
 </script>
 </body>
-  </html>
+                   </html>
