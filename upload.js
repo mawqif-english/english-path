@@ -1,0 +1,147 @@
+/* Mawqif English - recording upload to Drive.
+   Loaded after the page's own script: replaces the "not configured" fallback
+   with a real upload, a progress bar, a receipt from the receiver, and a
+   visible failure that always leaves the recording downloadable. */
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbw1Gnl47evJ01C49oLDKQQjk_K0dP65OmQZXtUudeRB7I7tJVpbUNszdmCEP9LK9aia/exec';
+  var KEY = 'OkoG0QXEZF_K5ytFyen7ZIQJ';
+  var MAX = 20 * 1024 * 1024;
+  var busy = false;
+
+  function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+
+  function host(btn) {
+    var w = (btn && btn.closest) ? btn.closest('.vt-widget') : null;
+    return w || document.querySelector('.vt-widget');
+  }
+  function slot(w) {
+    if (!w) return null;
+    var s = w.querySelector('.vt-up');
+    if (!s) {
+      s = document.createElement('div');
+      s.className = 'vt-up';
+      s.style.marginTop = '12px';
+      w.appendChild(s);
+    }
+    return s;
+  }
+  function base64(blob) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { var s = String(fr.result || ''); res(s.slice(s.indexOf(',') + 1)); };
+      fr.onerror = function () { rej(fr.error || new Error('read')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function progress(s) {
+    s.innerHTML = '<div class="card" style="padding:12px">'
+      + '<b class="small">بيترفع على درايف… <span class="vt-pct">0%</span></b>'
+      + '<div style="height:10px;background:#e9e9e9;border-radius:6px;overflow:hidden;margin-top:8px">'
+      + '<div class="vt-bar" style="height:100%;width:0%;background:#2e7d32;transition:width .2s"></div></div>'
+      + '<div class="small muted vt-note" style="margin-top:6px">سيب الصفحة مفتوحة لحد ما يخلص.</div></div>';
+    return {
+      pct: function (p, note) {
+        var b = s.querySelector('.vt-bar'), t = s.querySelector('.vt-pct');
+        if (b) b.style.width = Math.max(0, Math.min(100, p)) + '%';
+        if (t) t.textContent = Math.round(p) + '%';
+        if (note) { var n = s.querySelector('.vt-note'); if (n) n.textContent = note; }
+      }
+    };
+  }
+
+  function failed(s, msg, blob, name, btn) {
+    busy = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'شوف البلان'; }
+    var url = URL.createObjectURL(blob);
+    s.innerHTML = '<div class="card" style="padding:12px;border:2px solid #e2a3a3">'
+      + '<b>⚠️ الرفع مافيش</b>'
+      + '<div class="small" style="margin-top:6px">' + msg + '</div>'
+      + '<div class="small muted" style="margin-top:6px">تسجيلك عندك زي ما هو. نزّله الأول، وبعدها جرّب تاني.</div>'
+      + '<div class="wrap" style="margin-top:10px">'
+      + '<a class="btn soft sm" download="' + name + '" href="' + url + '">⬇️ نزّل التسجيل</a>'
+      + '<button class="btn primary sm vt-retry">جرّب تاني</button></div></div>';
+    var r = s.querySelector('.vt-retry');
+    if (r) r.onclick = function () { send(blob, name, btn, s); };
+  }
+
+  function done(s, r, lv) {
+    LS.set('sentTask_' + lv, true);
+    s.innerHTML = '<div class="card" style="padding:12px;border:2px solid #8bc34a">'
+      + '<b>✅ اتسجل في درايف</b>'
+      + '<div class="small" style="margin-top:6px">الملف: <b>' + r.name + '</b> · ' + mb(r.size) + '</div>'
+      + '<div class="small muted" style="margin-top:4px">مكانه: فولدر «تسجيلات مَوقِف» في حسابك على جوجل.</div>'
+      + '<div class="wrap" style="margin-top:10px">'
+      + '<a class="btn soft sm" target="_blank" rel="noopener" href="' + r.url + '">افتح الملف في درايف</a>'
+      + '<button class="btn primary sm vt-next">كمّل</button></div></div>';
+    var n = s.querySelector('.vt-next');
+    if (n) n.onclick = function () {
+      var st = nextStep();
+      if (st) openUnit(st.lv.code, st.u.n); else go('path');
+    };
+  }
+
+  function send(blob, name, btn, s) {
+    s = s || slot(host(btn));
+    if (!s) return;
+    if (blob.size > MAX) {
+      failed(s, 'التسجيل أطول من الحد (' + mb(MAX) + '). سجّل مدة أقصر.', blob, name, btn);
+      return;
+    }
+    var ui = progress(s);
+    ui.pct(4, 'بيتبعت… سيب الصفحة مفتوحة.');
+    base64(blob).then(function (b64) {
+      var body = JSON.stringify({
+        key: KEY, name: name, mime: blob.type || 'video/webm',
+        level: (vt && vt.lv) || S.level, data: b64
+      });
+      var x = new XMLHttpRequest();
+      x.open('POST', EXEC, true);
+      x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+      x.upload.onprogress = function (e) {
+        if (e.lengthComputable) ui.pct((e.loaded / e.total) * 92, 'بيتبعت… سيب الصفحة مفتوحة.');
+      };
+      x.onload = function () {
+        var r = null;
+        try { r = JSON.parse(x.responseText || '{}'); } catch (err) {}
+        if (x.status === 200 && r && r.ok) {
+          ui.pct(100);
+          done(s, r, (vt && vt.lv) || S.level);
+        } else {
+          failed(s, 'الخادم رفض الملف (' + ((r && r.error) ? r.error : 'HTTP ' + x.status) + ').', blob, name, btn);
+        }
+      };
+      x.onerror = function () { failed(s, 'مش قادر أوصل لخادم الرفع. اتأكد من النت وجرّب تاني.', blob, name, btn); };
+      x.ontimeout = function () { failed(s, 'الرفع خد وقت طويل واتقطع.', blob, name, btn); };
+      x.send(body);
+    }).catch(function () {
+      failed(s, 'مش قادر أقرا التسجيل من المتصفح.', blob, name, btn);
+    });
+  }
+
+  function start(btn) {
+    if (busy) return;
+    if (!vt || !vt.url) { toast('سجّل الأول، وبعدها شوف البلان.'); return; }
+    var lv = vt.lv || S.level;
+    var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'بيترفع…'; }
+    fetch(vt.url).then(function (r) { return r.blob(); }).then(function (blob) {
+      send(blob, 'mawqif-' + lv + '-' + stamp + '.webm', btn, null);
+    }).catch(function () {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'شوف البلان'; }
+      toast('مش قادر أوصل للتسجيل. جرّب تسجّل تاني.');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = (e.target && e.target.closest) ? e.target.closest('[data-vt="plan"]') : null;
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    start(b);
+  }, true);
+
+  window.vtSend = function (btn) { start(btn); };
+})();
