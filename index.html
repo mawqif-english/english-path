@@ -1817,7 +1817,2934 @@ const BANK=[
   ['skill','مهارة','Speaking is a skill you can build.'],
   ['solution','حل','We found a simple solution.'],
   ['staff','الموظفين','The staff are very helpful.'],
-  ['stress','ضغط نفسي','I feel stress before meetings.'],
+  ['stress','ضغط نفسي','I feel stressed before meetings.'],
+  ['support','يدعم','Thank you for your support.'],
+  ['team','فريق','I work with a small team.'],
+  ['train','يتدرب','I train every morning.'],
+  ['urgent','عاجل','This task is urgent.'],
+  ['value','قيمة','This course has real value.'],
+];
+function wordState(w){ return S.words[w[0]]||{box:0,due:0}; }
+function dueWords(){
+  const now=Date.now();
+  return BANK.filter(w=>{ const st=wordState(w); return !st.due || st.due<=now; });
+}
+let card=null;
+function renderWords(){
+  const due=dueWords();
+  const learned=Object.keys(S.words).length;
+  $('#sc-words').innerHTML=`
+    <h1 style="margin-top:4px">Words & quizzes</h1>
+    <p class="small muted">بنك الكلمات بيبدأ بالكلمات المرتبطة بوحدات A1 وA2 وBusiness، وكل كلمة بمعناها ومثال. المراجعة بتتباعد لوحدها (1 ← 3 ← 7 ← 14 ← 30 يوم).</p>
+    <div class="strip">
+      <div class="stat"><b>${learned}</b><span>كلمة بدأت فيها</span></div>
+      <div class="stat"><b>${due.length}</b><span>مستحقة النهاردة</span></div>
+      <div class="stat"><b>${BANK.length}</b><span>في البنك دلوقتي</span></div>
+    </div>
+    <div id="card-zone" style="margin-top:14px"></div>`;
+  nextCard();
+}
+function nextCard(){
+  const due=dueWords();
+  const w=due[Math.floor(Math.random()*due.length)]||BANK[Math.floor(Math.random()*BANK.length)];
+  card=w;
+  $('#card-zone').innerHTML=`
+    <div class="fc" id="fc"><div class="fc-inner">
+      <div class="fc-face"><div><div class="word en">${w[0]}</div><div class="small muted" style="margin-top:8px">دوس تشوف المعنى</div></div></div>
+      <div class="fc-face back"><div><div class="word" style="font-size:1.2rem">${w[1]}</div><div class="ex en">${w[2]}</div></div></div>
+    </div></div>
+    <div class="wrap" style="margin-top:10px">
+      <button class="btn sm" data-w="again">صعبة، رجّعها</button>
+      <button class="btn sm soft" data-w="good">عرفتها</button>
+      <button class="btn sm primary" data-w="easy">سهلة</button>
+    </div>`;
+  $('#fc').onclick=()=>$('#fc').classList.toggle('flip');
+  speak(w[0],'en-US');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-w]'); if(!b||!card) return;
+  const boxes=[1,3,7,14,30];
+  const st=wordState(card);
+  let bi=boxes.indexOf(st.box||0);
+  if(b.dataset.w==='again') bi=0;
+  if(b.dataset.w==='good') bi=Math.min(boxes.length-1, bi+1);
+  if(b.dataset.w==='easy') bi=Math.min(boxes.length-1, bi+2);
+  S.words[card[0]]={box:bi, due:Date.now()+boxes[bi]*864e5};
+  save(); nextCard();
+});
+
+/* ---------- me ---------- */
+function renderMe(){
+  const rows=ALL_LEVELS().map(lv=>{ const p=levelProgress(lv); return `<div class="row" style="justify-content:space-between"><span>${lv.code} · ${lv.name}</span><b>${p.pct}%</b></div><div class="bar"><i style="width:${p.pct}%"></i></div>`; }).join('');
+  $('#sc-me').innerHTML=`
+    <h1 style="margin-top:4px">My progress</h1>
+    <div class="card">
+      <div class="row"><div class="avatar" style="width:56px;height:56px;border:0">${avatar()}</div>
+      <div><b>${S.name||'صاحب الحساب'}</b><div class="small muted">${coach().name} بتتابع تقدمك</div></div></div>
+      <div class="strip" style="margin-top:12px">
+        <div class="stat"><b>${S.streak}</b><span>ستريك</span></div>
+        <div class="stat"><b>${Object.keys(S.done).filter(k=>S.done[k]).length}</b><span>وحدة</span></div>
+        <div class="stat"><b>${Object.keys(S.words).length}</b><span>كلمة</span></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">${rows}</div>
+    <div class="card" style="margin-top:12px">
+      <h3>مهام المستويات</h3>
+      <p class="small muted" style="margin-top:4px">مهمة الفيديو شرط لإنهاء أي مستوى. اللي بيتبعت بيتسجل هنا وبيفتح شارة المستوى.</p>
+      ${ALL_LEVELS().map(lv=>{const sent=LS.get('sentTask_'+lv.code,false);return `<div class="row" style="justify-content:space-between;margin-top:8px"><span><bdi>${lv.code}</bdi> · ${lv.name}</span><span class="chip">${sent?'🏅 مهمة اتبعتت':'▫️ لسه'}</span></div>`;}).join('')}
+      <p class="small muted" style="margin-top:10px">الشارة بتتفتح لما تعلّم إنك بعت المهمة من كارت اختبار المستوى.</p>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>إعدادات</h3>
+      <div class="row" style="justify-content:space-between"><span>صوت ${coach().name}</span><button class="btn sm" data-act="sound">${S.sound?'شغال':'مقفول'}</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span>المدرّس</span><button class="btn sm" data-act="gender">${coach().name} · ${S.gender==='m'?'ولد':'بنت'}</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span>اسمي</span><button class="btn sm" data-act="rename">${S.name||'حدده'}</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span>تصفير التقدم</span><button class="btn sm warm" data-act="reset">مسح</button></div>
+      <p class="small muted" style="margin-top:10px">كل حاجة محفوظة على المتصفح/الجهاز ده بس. مفيش حساب ومفيش سيرفر.</p>
+    </div>`;
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]'); if(!a) return;
+  const act=a.dataset.act;
+  if(act==='sound'){ S.sound=!S.sound; save(); renderMe(); }
+  if(act==='gender'){ S.gender=S.gender==='m'?'f':'m'; save(); renderMe(); renderHome(); speak('تمام، أنا '+coach().name+'.'); }
+  if(act==='rename'){ askName(); }
+  if(act==='reset'){ if(confirm('هتمسح التقدم كله على الجهاز ده. متأكد؟')){ Object.keys(localStorage).filter(k=>k.startsWith('nour:')).forEach(k=>localStorage.removeItem(k)); location.reload(); } }
+});
+
+/* ---------- boot ---------- */
+function boot(){
+  document.documentElement.dataset.theme=LS.get('theme','light');
+  if(!S.gender){ renderOnboard(); S.lastVisit=Date.now(); save(); return; }
+  renderHome();
+  S.lastVisit=Date.now(); save(); renderTalkPlaceholder();
+  if(!S.name) setTimeout(askName,700);
+  else setTimeout(()=>{ const el=$('#nour-speech'); if(el) speak(el.textContent); },500);
+  bumpStreak();
+}
+function renderTalkPlaceholder(){ /* talk renders on demand */ }
+document.addEventListener('DOMContentLoaded',boot);
+
+/* ================= speak screen: shadowing · coach · reading aloud ================= */
+const PASSAGES=[
+  {lvl:'A1', t:'My morning', ar:'مضارع بسيط وجُمل قصيرة. خُد بالك من نهاية الأفعال.',
+   en:'I wake up at seven. I drink water and open the window. Then I make tea and read the news for ten minutes. At eight, I start work.'},
+  {lvl:'A1', t:'At the shop', ar:'أسئلة قصيرة ومحادثة شراء بسيطة.',
+   en:'Excuse me, how much is this bag? Twenty pounds? OK, I will take it. Can I pay by card? Thank you very much.'},
+  {lvl:'A2', t:'A short update at work', ar:'لغة شغل بسيطة: تحديث سريع عن حالة مهمة.',
+   en:'I finished the first part yesterday. The rest needs one more day. I will send the file tomorrow morning, and I will call you if anything changes.'},
+  {lvl:'B1', t:'Saying no politely', ar:'تعبيرات مهذبة للرفض من غير ما تزعل حد.',
+   en:'I would love to help, but I am finishing something urgent today. Could we do it tomorrow morning instead? That way I can give it my full attention.'}
+];
+const COACH_PROMPTS=[
+  {q:'Tell me about your day in three sentences.', ar:'ابدأ من الصبح وانتهي بالليل.', kw:['i','wake','work','then','and','home']},
+  {q:'Introduce yourself to a new colleague.', ar:'اسمك، شغلك، وحاجة بتحبها.', kw:['my','name','i','work','like','and']},
+  {q:'Ask me for help with a task at work.', ar:'اطلب مساعدة بلطف وحدد الوقت.', kw:['could','you','help','me','please','with']},
+  {q:'Explain what you did last weekend.', ar:'استعمل الماضي البسيط.', kw:['i','went','saw','was','and','with']},
+  {q:'Apologise for being late to a meeting.', ar:'اعتذار قصير وسبب واضح.', kw:['sorry','late','i','because','traffic','minutes']}
+];
+const spk={tab:'shadow', i:0, pi:0, rec:null, chunks:[], url:null, listening:false, rate:1, said:'', score:null};
+function shadowList(){
+  const out=[];
+  ALL_LEVELS().forEach(lv=>(lv.units||[]).forEach(u=>{
+    if(u.shadow&&u.shadow.video&&!out.some(o=>o.video.id===u.shadow.video.id))
+      out.push({lv:lv.code, n:u.n, video:u.shadow.video, steps:u.shadow.steps||[]});
+  }));
+  return out;
+}
+function renderSpeak(){
+  const tabs=[['shadow','🎧 شادوينج'],['coach','🎤 مدرّب الكلام'],['read','📖 اقرا بصوت عالي']]
+    .map(([k,t])=>`<button class="btn sm ${spk.tab===k?'primary':''}" data-spk-tab="${k}">${t}</button>`).join('');
+  const body = spk.tab==='shadow'?shadowBody() : spk.tab==='coach'?coachBody() : readBody();
+  $('#sc-speak').innerHTML=`
+    <h1 style="margin-top:4px">اتكلم</h1>
+    <p class="small muted">تسمع، تكرر، وتسجّل صوتك وتقارن. كل حاجة بتتحفظ على الجهاز.</p>
+    <div class="wrap" style="margin:10px 0 14px">${tabs}</div>
+    ${body}`;
+  $$('#sc-speak [data-spk-tab]').forEach(b=>b.onclick=()=>{ spk.tab=b.dataset.spkTab; stopRec(); renderSpeak(); });
+  wireSpeak();
+}
+function shadowBody(){
+  const list=shadowList(); if(!list.length) return '<div class="card small muted">الشادوينج بيتجهز.</div>';
+  const it=list[Math.min(spk.i,list.length-1)];
+  const opts=list.map((o,i)=>`<option value="${i}" ${i===spk.i?'selected':''}>${o.video.t}</option>`).join('');
+  return `<div class="card">
+    <label class="small muted" style="display:block;margin-bottom:6px">اختار مقطع من القناة</label>
+    <select id="spk-pick" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit">${opts}</select>
+    <div class="vfac" id="spk-vfac" data-v="${it.video.id}" style="background-image:url(https://i.ytimg.com/vi/${it.video.id}/hqdefault.jpg);margin-top:12px"><div class="play"></div><div class="cap">${it.video.t} · ${it.video.len}</div></div>
+    <div class="small muted" style="margin-top:8px">من إعدادات الفيديو تقدّر تخلي السرعة 0.75× في أول مرة، وبعدين ترجّعها عادي.</div>
+    <div style="margin-top:12px">
+      <b class="small">خطوات الشادوينج</b>
+      <ol class="small" style="margin:6px 18px 0;line-height:1.9">${it.steps.map(s=>`<li>${s}</li>`).join('')}</ol>
+    </div>
+    <div class="wrap" style="margin-top:14px">
+      <button class="btn soft sm" data-spk-act="replay-steps">🔊 اسمع الخطوات</button>
+      <button class="btn ${spk.listening?'warm':'soft'} sm" data-spk-act="rec">${spk.listening?'⏹ وقّف التسجيل':'🎙️ سجّل صوتك'}</button>
+    </div>
+    ${recBlock()}
+  </div>`;
+}
+function coachBody(){
+  const p=COACH_PROMPTS[spk.pi];
+  return `<div class="card">
+    <div class="small muted">سؤال ${spk.pi+1} من ${COACH_PROMPTS.length}</div>
+    <p class="en" dir="ltr" style="font-size:1.1rem;font-weight:700;margin:6px 0 2px;text-align:left">${p.q}</p>
+    <p class="small muted">${p.ar}</p>
+    <div class="wrap" style="margin-top:12px">
+      <button class="btn soft sm" data-spk-act="say-prompt">🔊 اسمع السؤال</button>
+      <button class="btn ${spk.listening?'warm':'soft'} sm" data-spk-act="rec">${spk.listening?'⏹ وقّف التسجيل':'🎙️ سجّل إجابتك'}</button>
+      <button class="btn soft sm" data-spk-act="next-prompt">سؤال تاني ›</button>
+    </div>
+    ${recBlock()}
+    ${spk.score!==null?`<div class="card" style="margin-top:12px;background:var(--brand-soft);border-color:transparent">
+      <b>النتيجة: ${spk.score}/100</b>
+      <p class="small" style="margin-top:6px">${spk.said?'اللي اتسمع: <bdi dir="ltr">'+spk.said+'</bdi><br>':''}${spk.score>75?'كمّل كده: إجابة كاملة وجُمل مترابطة. جرّب المرة الجاية تضيف سبب أو مثال.':'حاول تطول الجملة شوية وتستخدم كلمات السؤال نفسها. مش مهم تكون سريع، المهم توصل المعنى.'}</p>
+    </div>`:''}
+  </div>`;
+}
+function readBody(){
+  const p=PASSAGES[Math.min(spk.i,PASSAGES.length-1)];
+  return `<div class="card">
+    <div class="wrap" style="margin-bottom:8px"><span class="chip">${p.lvl}</span><span class="chip">${p.t}</span></div>
+    <p class="en" dir="ltr" style="font-size:1.05rem;line-height:2;text-align:left">${p.en}</p>
+    <p class="small muted">${p.ar}</p>
+    <div class="wrap" style="margin-top:12px">
+      <button class="btn soft sm" data-spk-act="say-passage">🔊 اسمعها</button>
+      <button class="btn sm" data-spk-act="slow">🐢 أبطأ</button>
+      <button class="btn sm" data-spk-act="fast">🐇 أسرع</button>
+      <span class="chip">السرعة: ${spk.rate.toFixed(2)}×</span>
+    </div>
+    <div class="wrap" style="margin-top:10px">
+      <button class="btn ${spk.listening?'warm':'soft'} sm" data-spk-act="rec">${spk.listening?'⏹ وقّف التسجيل':'🎙️ اقرا وسجّل'}</button>
+      <button class="btn soft sm" data-spk-act="next-passage">نص تاني ›</button>
+    </div>
+    ${recBlock()}
+    ${spk.score!==null?`<div class="card" style="margin-top:12px;background:var(--brand-soft);border-color:transparent">
+      <b>${spk.score}% من كلمات النص اتقروا صح</b>
+      <p class="small" style="margin-top:6px">${spk.said?'اللي اتسمع: <bdi dir="ltr">'+spk.said+'</bdi>':'مفيش كلام اتسمع. جرّب تاني في مكان أهدى.'}</p>
+    </div>`:''}
+  </div>`;
+}
+function recBlock(){
+  if(!spk.url) return '';
+  return `<div class="card" style="margin-top:12px">
+    <b class="small">تسجيلك — اسمعه وقارن</b>
+    <audio controls src="${spk.url}" style="width:100%;margin-top:8px"></audio>
+    <div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="my-recording.webm" href="${spk.url}">⬇️ نزّل التسجيل</a></div>
+  </div>`;
+}
+function wireSpeak(){
+  const fac=$('#spk-vfac');
+  if(fac) fac.onclick=()=>{ if(fac.querySelector('iframe')) return; fac.innerHTML=`<iframe src="https://www.youtube.com/embed/${fac.dataset.v}?autoplay=1&rel=0" title="video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>`; };
+  const pick=$('#spk-pick'); if(pick) pick.onchange=()=>{ spk.i=+pick.value; stopRec(); renderSpeak(); };
+  $$('#sc-speak [data-spk-act]').forEach(b=>b.onclick=()=>spkAct(b.dataset.spkAct));
+}
+function spkAct(a){
+  if(a==='rec'){ if(spk.listening) stopRec(); else startRec(); return; }
+  if(a==='replay-steps'){ const it=shadowList()[spk.i]; if(it) speak(it.steps.join(' ')); return; }
+  if(a==='say-prompt'){ speak(COACH_PROMPTS[spk.pi].q,'en-US'); return; }
+  if(a==='next-prompt'){ spk.pi=(spk.pi+1)%COACH_PROMPTS.length; spk.score=null; spk.said=''; stopRec(); renderSpeak(); return; }
+  if(a==='say-passage'){ ttsPassage(); return; }
+  if(a==='slow'){ spk.rate=Math.max(0.6,+(spk.rate-0.15).toFixed(2)); renderSpeak(); ttsPassage(); return; }
+  if(a==='fast'){ spk.rate=Math.min(1.3,+(spk.rate+0.15).toFixed(2)); renderSpeak(); ttsPassage(); return; }
+  if(a==='next-passage'){ spk.i=(spk.i+1)%PASSAGES.length; spk.score=null; spk.said=''; stopRec(); renderSpeak(); return; }
+}
+function ttsPassage(){
+  const p=PASSAGES[Math.min(spk.i,PASSAGES.length-1)];
+  playLine(p.en, function(){ ttsPassageFallback(p); });
+}
+function ttsPassageFallback(p){
+  if(!window.speechSynthesis){ toast('الصوت مش مدعوم في المتصفح ده'); return; }
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(p.en); u.lang='en-US';
+    const v=pickVoice('en-US'); if(v) u.voice=v;
+    u.rate=spk.rate; u.pitch=coach().pitch;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+async function startRec(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  spk.said=''; spk.score=null;
+  if(navigator.mediaDevices&&window.MediaRecorder){
+    try{
+      spk.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      spk.chunks=[]; const mr=new MediaRecorder(spk.stream);
+      mr.ondataavailable=e=>{ if(e.data&&e.data.size) spk.chunks.push(e.data); };
+      mr.onstop=()=>{ if(spk.stream){ spk.stream.getTracks().forEach(t=>t.stop()); spk.stream=null; }
+        if(spk.url) URL.revokeObjectURL(spk.url);
+        spk.url=URL.createObjectURL(new Blob(spk.chunks,{type:'audio/webm'})); spk.listening=false; spk.rec=null; gradeIt(); };
+      spk.rec=mr; mr.start(250); spk.listening=true;
+    }catch(e){ toast('مش قادر أوصل للميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
+  } else { spk.listening=true; }
+  if(SR){
+    try{
+      const r=new SR(); r.lang='en-US'; r.interimResults=false; r.maxAlternatives=1;
+      r.onresult=ev=>{ spk.said=ev.results[0][0].transcript||''; };
+      r.onerror=()=>{};
+      spk.sr=r; r.start();
+    }catch(e){}
+  }
+  renderSpeak();
+}
+function stopRec(){
+  if(spk.sr){ try{ spk.sr.stop(); }catch(e){} spk.sr=null; }
+  if(spk.rec&&spk.rec.state!=='inactive'){ try{ spk.rec.stop(); }catch(e){} }
+  else { spk.listening=false; gradeIt(); }
+  if(spk.stream){ try{ spk.stream.getTracks().forEach(t=>t.stop()); }catch(e){} spk.stream=null; }
+}
+function gradeIt(){
+  if(spk.tab==='read'){
+    const p=PASSAGES[Math.min(spk.i,PASSAGES.length-1)];
+    const target=p.en.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);
+    const said=' '+spk.said.toLowerCase().replace(/[^a-z\s]/g,' ')+' ';
+    const hit=target.filter(w=>said.includes(' '+w+' ')).length;
+    spk.score=target.length?Math.round(hit/target.length*100):0;
+  } else if(spk.tab==='coach'){
+    const p=COACH_PROMPTS[spk.pi];
+    spk.score=scoreReply(spk.said,p.kw);
+  }
+  renderSpeak();
+}
+
+/* ================= level final test + video task ================= */
+/* upload endpoint: the recording is the submission. Leave empty until an endpoint exists. */
+const UPLOAD_URL='';
+let vt={stream:null, rec:null, chunks:[], url:null, recording:false, lv:null};
+function renderLevelTest(lvCode){
+  const lv=levelByCode(lvCode);
+  const sent=LS.get('sentTask_'+lvCode,false);
+  const units=(lv.units||[]).filter(u=>!u.pending);
+  return `<div class="card" style="margin-top:14px;border:2px solid var(--brand-soft)">
+    <div class="wrap" style="justify-content:space-between;align-items:center">
+      <b>اختبار ${lv.code} النهائي</b>
+      <span class="chip">${sent?'✅ المهمة اتبعتت':'مهمة الفيديو شرط للإنهاء'}</span>
+    </div>
+    <p class="small muted" style="margin-top:6px">قبل الاختبار: ${units.length} وحدة في المستوى. لازم تخلص وحدات المستوى كلها، وبعدين تسجّل مهمة فيديو واحدة (شرح أو شادوينج) وتبعتها.</p>
+    <div class="small" style="margin-top:8px"><b>خطوات المهمة</b>
+      <ol style="margin:6px 18px 0;line-height:1.9">
+        <li>اختار موضوع من آخر وحدتين درستهم.</li>
+        <li>اتكلم دقيقة واحدة بالإنجليزي من غير قراءة.</li>
+        <li>سجّل نفسك من هنا، واسمعه قبل ما تبعته.</li>
+      </ol>
+    </div>
+    ${vtWidgetHtml()}
+  </div>`;
+}
+function vtFmt(ms){ const s=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+function vtPlayerHtml(){
+  if(!vt.url) return '';
+  return '<div class="card" style="margin:0;padding:12px"><b class="small">تسجيلك</b>'
+    + '<video controls src="'+vt.url+'" style="width:100%;border-radius:12px;margin-top:8px"></video>'
+    + '<p id="vt-note" class="small" style="display:none;margin-top:8px;color:var(--rose)"></p>'
+    + '<div class="wrap" style="margin-top:8px"><a id="vt-dl" class="btn primary sm" download="mawqif-task.webm" href="'+vt.url+'">⬇️ نزّل التسجيل</a></div></div>';
+}
+function vtWidgetHtml(){
+  const rec=!!vt.recording;
+  return '<div class="vt-widget" style="margin-top:12px">'
+    + '<div class="wrap" style="align-items:center;gap:10px">'
+    +   '<button class="btn '+(rec?'warm':'primary')+' sm" data-vt="rec">'+(rec?'⏹ وقّف التسجيل':'🎙️ سجّل نفسك')+'</button>'
+    +   '<span id="vt-timer" class="chip" style="display:'+(rec?'inline-block':'none')+'">'+(rec?vtFmt(Date.now()-(vt.t0||Date.now())):'00:00')+'</span>'
+    + '</div>'
+    + '<div id="vt-live" style="margin-top:10px">'+(vt.url?vtPlayerHtml():'')+'</div>'
+    + (vt.url?'<div class="wrap" style="margin-top:12px"><button class="btn primary big" data-vt="plan">شوف البلان</button></div>':'')
+    + '</div>';
+}
+function vtStartTimer(){ clearInterval(vt.timer); vt.t0=Date.now(); vt.timer=setInterval(function(){ const el=$('#vt-timer'); if(el) el.textContent=vtFmt(Date.now()-vt.t0); },250); }
+function vtStopTimer(){ if(vt.timer){ clearInterval(vt.timer); vt.timer=null; } }
+function vtPaint(rec){
+  const b=document.querySelector('[data-vt="rec"]');
+  if(b){ b.textContent=rec?'⏹ وقّف التسجيل':'🎙️ سجّل نفسك'; b.className='btn '+(rec?'warm':'primary')+' sm'; }
+  const t=$('#vt-timer'); if(t) t.style.display=rec?'inline-block':'none';
+}
+async function vtStart(btn){
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  try{ vt.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:360,facingMode:'user'},audio:true}); }
+  catch(e){ toast('مش قادر أوصل للكاميرا أو الميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
+  vt.chunks=[]; const mr=new MediaRecorder(vt.stream);
+  mr.ondataavailable=e=>{ if(e.data&&e.data.size) vt.chunks.push(e.data); };
+  mr.onstop=()=>{
+    if(vt.stream){ vt.stream.getTracks().forEach(t=>t.stop()); vt.stream=null; }
+    if(vt.url) URL.revokeObjectURL(vt.url);
+    vt.url=URL.createObjectURL(new Blob(vt.chunks,{type:'video/webm'}));
+    vt.recording=false; vt.rec=null; vtStopTimer(); vtPaint(false);
+    const live=$('#vt-live'); if(live) live.innerHTML=vtPlayerHtml();
+    const w=document.querySelector('.vt-widget');
+    if(w && !w.querySelector('[data-vt="plan"]')){
+      const d=document.createElement('div'); d.className='wrap'; d.style.marginTop='12px';
+      d.innerHTML='<button class="btn primary big" data-vt="plan">شوف البلان</button>'; w.appendChild(d);
+    }
+  };
+  vt.rec=mr; mr.start(250); vt.recording=true; vtPaint(true); vtStartTimer();
+  const live=$('#vt-live');
+  if(live){
+    live.innerHTML='<div class="small" style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="width:10px;height:10px;border-radius:50%;background:#e05a5a;display:inline-block"></span> جاري التسجيل… دوس «وقّف التسجيل» لما تخلص.</div>'
+      +'<video id="vt-prev" autoplay muted playsinline style="width:100%;border-radius:12px;background:#000"></video>';
+    const prev=$('#vt-prev'); if(prev) prev.srcObject=vt.stream;
+  }
+}
+async function vtSend(btn){
+  if(!vt.url){ toast('سجّل الأول، وبعدها شوف البلان.'); return; }
+  if(!UPLOAD_URL){
+    const note=document.getElementById('vt-note');
+    if(note){ note.style.display='block'; note.textContent='الرفع لسه مش متظبط. نزّل التسجيل من الزرار اللي تحت — ده اللي تقدر تعمله دلوقتي.'; }
+    const dl=document.getElementById('vt-dl');
+    if(dl){ dl.scrollIntoView({block:'center',behavior:'smooth'}); }
+    toast('الرفع لسه مش متظبط. نزّل التسجيل من الزرار اللي تحت.');
+    return;
+  }
+  const old=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='بيترفع…'; }
+  try{
+    const blob=await (await fetch(vt.url)).blob();
+    const lv=vt.lv||S.level;
+    const fd=new FormData(); fd.append('file',blob,'mawqif-'+lv+'-'+Date.now()+'.webm'); fd.append('level',lv);
+    const r=await fetch(UPLOAD_URL,{method:'POST',body:fd});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    LS.set('sentTask_'+lv,true);
+    const st=nextStep();
+    toast('اترفع ✓');
+    if(st) openUnit(st.lv.code,st.u.n); else go('path');
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent=old||'شوف البلان'; }
+    toast('الرفع مافيش. جرّب تاني أو نزّل التسجيل.');
+  }
+}
+function vtStop(){
+  if(vt.rec&&vt.rec.state!=='inactive'){ try{ vt.rec.stop(); }catch(e){} }
+  if(vt.stream){ try{ vt.stream.getTracks().forEach(t=>t.stop()); }catch(e){} }
+}
+function rerenderLevelTest(){ const lv=vt.lv||S.level; renderLessons(); const el=$('#level-test-'+lv); if(el) el.scrollIntoView({block:'center'}); }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-vt]'); if(!b) return;
+  const a=b.dataset.vt;
+  if(a==='rec'){ if(vt.recording) vtStop(); else { vt.lv=S.level; vtStart(b); } return; }
+  if(a==='plan'){ vtSend(b); return; }
+});
+
+/* ================= learn to write ================= */
+const WRITE_TASKS=[
+  {lv:'A1', t:'Six sentences about you', ar:'اكتب 6 جُمل عن نفسك: اسمك، شغلك أو دراستك، مكانك، وحاجة بتحبها.', min:25,
+   tips:['ابدأ كل جملة بحرف كبير.','استعمل is/are و have.','اقفل كل جملة بنقطة.'],
+   model:'My name is Ahmed. I am from Egypt. I work in a shop. I have two brothers. I like coffee. I study English every day.'},
+  {lv:'A1', t:'A message to a friend', ar:'اكتب رسالة قصيرة لصاحبك تقوله فيها إنك هتتأخر 20 دقيقة.', min:20,
+   tips:['ابدأ بـ Hi أو Hello.','قول السبب: I am late because...','اقفل بـ See you soon.'],
+   model:'Hi Omar, I am sorry but I will be late today. The bus is slow. I will be there in twenty minutes. See you soon.'},
+  {lv:'A2', t:'Describe your day', ar:'اكتب فقرة عن يومك من الصبح للليل، واستعمل then و after that.', min:50,
+   tips:['استعمل المضارع البسيط للأيام العادية.','اربط الجُمل: then, after that, in the evening.','راجع -s مع he/she/it.'],
+   model:'I wake up at seven every day. I have breakfast and go to work at eight. After that I answer emails and call clients. In the evening I study English for thirty minutes. I go to bed before twelve.'},
+  {lv:'A2', t:'A short email about a delay', ar:'اكتب إيميل قصير لعميل تقوله إن الشغل هيتأخر يوم.', min:45,
+   tips:['Subject قصير وواضح.','اعتذر مرة واحدة وبس.','قول الحل والوقت الجديد.'],
+   model:'Subject: Small delay\n\nDear Sara,\nI am sorry, but the report will be one day late. I need one more day to check the numbers. I will send it on Thursday morning.\n\nBest regards,\nAhmed'},
+  {lv:'B1', t:'Give an opinion', ar:'اكتب فقرة تقول رأيك: هل الشغل من البيت أحسن من المكتب؟ ادّي سببين.', min:80,
+   tips:['استعمل In my opinion / I think.','ادّي سببين على الأقل بـ because.','اقفل بجملة تلخّص رأيك.'],
+   model:'In my opinion, working from home is better for some jobs. First, it saves time because there is no travel. Second, people can focus better without noise. However, some people need the office to learn from others. I think two days at home and three in the office is the best mix.'},
+  {lv:'B1', t:'Tell a short story', ar:'اكتب قصة قصيرة عن موقف حصل لك في السفر، 80 كلمة.', min:80,
+   tips:['استعمل الماضي البسيط.','اربط بـ when, then, suddenly.','اقفل بإحساسك في الآخر.'],
+   model:'Last year I travelled to another city for work. When I arrived, I found that I had the wrong hotel address. A taxi driver helped me and drove me to the right place. He did not take extra money. I felt that people are kind, even on a bad day.'}
+];
+function allDrafts(){ return LS.get('drafts',{}); }
+function renderWrite(){
+  const lv=S.level||'A1';
+  const tasks=WRITE_TASKS.filter(t=>t.lv===lv);
+  const list=(tasks.length?tasks:WRITE_TASKS);
+  const drafts=allDrafts();
+  $('#sc-write').innerHTML=`
+    <h1 style="margin-top:4px">Learn to write</h1>
+    <p class="small muted">مهام كتابة قصيرة بموضوع واضح ونموذج تقرا منه. اللي بتكتبه بيتحفظ على الجهاز، وتقدر ترجع له في أي وقت.</p>
+    <div class="wrap" style="margin:10px 0 14px">${['A1','A2','B1'].map(c=>`<button class="btn sm ${c===lv?'primary':''}" data-wlv="${c}">${c}</button>`).join('')}</div>
+    ${list.map((t,i)=>`<div class="card" style="margin-bottom:12px">
+      <div class="wrap" style="justify-content:space-between"><b>${t.t}</b><span class="chip">${t.lv} · ${t.min}+ كلمة</span></div>
+      <p class="small" style="margin-top:6px">${t.ar}</p>
+      <ul class="small muted" style="margin:6px 18px 0;line-height:1.8">${t.tips.map(x=>`<li>${x}</li>`).join('')}</ul>
+      <textarea data-write="${t.lv}-${i}" rows="5" style="width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:left" dir="ltr" placeholder="Write here in English...">${(drafts[t.lv+'-'+i]||{}).text||''}</textarea>
+      <div class="wrap" style="margin-top:8px;align-items:center">
+        <button class="btn soft sm" data-wsave="${t.lv}-${i}">💾 احفظ</button>
+        <button class="btn sm" data-wmodel="${t.lv}-${i}">👀 شوف نموذج</button>
+        <span class="chip" id="wc-${t.lv}-${i}">0 كلمة</span>
+      </div>
+      <div id="wm-${t.lv}-${i}" style="margin-top:8px"></div>
+    </div>`).join('')}`;
+  $$('#sc-write [data-wlv]').forEach(b=>b.onclick=()=>{ S.level=b.dataset.wlv; save(); renderWrite(); });
+  $$('#sc-write textarea').forEach(ta=>{
+    const upd=()=>{ const el=document.getElementById('wc-'+ta.dataset.write); if(el) el.textContent=ta.value.trim().split(/\s+/).filter(Boolean).length+' كلمة'; };
+    ta.addEventListener('input',upd); upd();
+  });
+  $$('#sc-write [data-wsave]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.wsave; const ta=$('#sc-write textarea[data-write="'+k+'"]');
+    const d=allDrafts(); d[k]={text:ta.value, at:Date.now()}; LS.set('drafts',d);
+    toast('اتحفظ على الجهاز.');
+  });
+  $$('#sc-write [data-wmodel]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.wmodel; const box=document.getElementById('wm-'+k);
+    const t=WRITE_TASKS.find((x,i)=>x.lv+'-'+i===k)||{};
+    box.innerHTML=box.innerHTML?'':`<div class="card" style="background:var(--brand-soft);border-color:transparent"><b class="small">نموذج</b><p class="en" dir="ltr" style="text-align:left;white-space:pre-wrap;margin-top:6px">${t.model||''}</p></div>`;
+  });
+}
+
+/* ================= IELTS + Radio ================= */
+const IELTS_PARTS=[
+  {k:'Listening', ar:'نص متكلمين، أسئلة اختيار وملء فراغات. التدريب هنا: تاب الشادوينج في "اتكلم".'},
+  {k:'Reading', ar:'3 نصوص وأسئلة. ابدأ بقراءة السؤال قبل النص، وحدد الكلمة المفتاحية.'},
+  {k:'Writing', ar:'مهمتين: وصف رسم بياني أو رسالة (Task 1)، ومقال رأي (Task 2). التدريب هنا: Learn to write.'},
+  {k:'Speaking', ar:'3 أجزاء: تعريف بنفسك، كارت موضوع دقيقتين، وأسئلة عامة. التدريب هنا: مدرّب الكلام.'}
+];
+const ESSAY_STEPS=['مقدمة: أعِد صياغة السؤال وقول رأيك في جملة.','فقرة 1: سبب أول + مثال.','فقرة 2: سبب تاني أو رأي مخالف + رد عليه.','خاتمة: جملة واحدة تلخّص رأيك.'];
+function renderExams(){
+  const tab=exams.tab;
+  const body = tab==='ielts'?ieltsBody():radioBody();
+  $('#sc-exams').innerHTML=`
+    <h1 style="margin-top:4px">${tab==='ielts'?'IELTS':'Radio'}</h1>
+    <div class="wrap" style="margin:10px 0 14px">
+      <button class="btn sm ${tab==='ielts'?'primary':''}" data-ex="ielts">📝 IELTS</button>
+      <button class="btn sm ${tab==='radio'?'primary':''}" data-ex="radio">📻 Radio</button>
+    </div>${body}`;
+  $$('#sc-exams [data-ex]').forEach(b=>b.onclick=()=>{ exams.tab=b.dataset.ex; renderExams(); });
+  const fac=$('#radio-fac');
+  if(fac) fac.onclick=()=>{ if(fac.querySelector('iframe')) return; fac.innerHTML=`<iframe src="https://www.youtube.com/embed/${fac.dataset.v}?autoplay=1&rel=0" title="video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>`; };
+}
+const exams={tab:'ielts', i:0};
+function ieltsBody(){
+  return `<div class="card">
+    <p class="small muted">الامتحان بيقيس أربع مهارات. مفيش هنا وعود بدرجات — دي مهام تدريب وطريقة شغل.</p>
+    ${IELTS_PARTS.map(p=>`<div style="margin-top:12px"><b>${p.k}</b><p class="small muted" style="margin-top:4px">${p.ar}</p></div>`).join('')}
+    <div style="margin-top:16px"><b class="small">هيكل مقال Task 2</b>
+      <ol class="small" style="margin:6px 18px 0;line-height:1.9">${ESSAY_STEPS.map(s=>`<li>${s}</li>`).join('')}</ol>
+    </div>
+    <div class="wrap" style="margin-top:14px">
+      <button class="btn soft sm" data-go="write">✍️ تدرب على الكتابة</button>
+      <button class="btn soft sm" data-go="speak">🎤 تدرب على الكلام</button>
+    </div>
+    <p class="small muted" style="margin-top:12px">المواعيد الرسمية والرسوم ودرجات القبول بتختلف حسب البلد والجامعة — راجعها من المصدر الرسمي قبل أي حجز.</p>
+  </div>`;
+}
+function radioBody(){
+  const list=shadowList();
+  const it=list[Math.min(exams.i,Math.max(list.length-1,0))];
+  if(!it) return '<div class="card small muted">المكتبة بتتجهز.</div>';
+  return `<div class="card">
+    <p class="small muted">اسمع وانت ماشي: فيديو قصير من القناة، مرة بتركيز ومرة من غير ما تبص على الشاشة.</p>
+    <div class="vfac" id="radio-fac" data-v="${it.video.id}" style="background-image:url(https://i.ytimg.com/vi/${it.video.id}/hqdefault.jpg);margin-top:10px"><div class="play"></div><div class="cap">${it.video.t} · ${it.video.len}</div></div>
+    <div class="wrap" style="margin-top:10px">
+      ${list.map((o,i)=>`<button class="btn sm ${i===exams.i?'primary':'soft'}" data-r="${i}">${i+1}</button>`).join('')}
+    </div>
+    <p class="small muted" style="margin-top:10px">طريقة الاستماع: (1) اسمع مرة كاملة. (2) اسمع تاني واكتب 3 كلمات جديدة سمعتها. (3) اسمع تالتة من غير شاشة، وقول اللي فهمته بصوتك.</p>
+  </div>`;
+}
+document.addEventListener('click',e=>{
+  const r=e.target.closest('[data-r]'); if(!r) return;
+  exams.i=+r.dataset.r; renderExams();
+});
+/* ================= Nour v2 — guided experience ================= */
+const PLAN_ORDER=['A1','A2','B1','B2'];
+function planLevels(){ return PLAN_ORDER.map(c=>ALL_LEVELS().find(l=>l.code===c)).filter(Boolean); }
+function planStart(){ return LS.get('planStart','')||S.level||'A1'; }
+function planIndex(){ const i=planLevels().findIndex(l=>l.code===planStart()); return i<0?0:i; }
+function levelIndex(code){ return planLevels().findIndex(l=>l.code===code); }
+function isLevelOpen(code){ const i=levelIndex(code); return i>=0 && i<=planIndex(); }
+function planLabel(){ const lv=levelByCode(planStart()); const last=planLevels()[planLevels().length-1]; if(!last||lv.code===last.code) return 'مستوى '+lv.code; return 'من '+lv.code+' لحد '+last.code; }
+
+function nextStep(){
+  const order=planLevels(); const si=planIndex();
+  for(let i=si;i<order.length;i++){
+    const lv=order[i];
+    for(const u of (lv.units||[])){
+      if(u.pending) continue;
+      if(!S.done[lv.code+'-u'+u.n]) return {lv:lv,u:u,idx:i};
+    }
+  }
+  return null;
+}
+function pendingAhead(){
+  const order=planLevels();
+  for(let i=planIndex();i<order.length;i++){
+    const lv=order[i];
+    if((lv.units||[]).some(u=>u.pending)) return lv;
+  }
+  return null;
+}
+function levelDone(code){
+  const lv=levelByCode(code); const us=(lv.units||[]).filter(u=>!u.pending);
+  return us.length>0 && us.every(u=>S.done[lv.code+'-u'+u.n]);
+}
+function doneCount(lv){ return (lv.units||[]).filter(u=>!u.pending&&S.done[lv.code+'-u'+u.n]).length; }
+function unitCount(lv){ return (lv.units||[]).filter(u=>!u.pending).length; }
+
+function openUnit(code,n){
+  S.level=code; S.lastUnit=code+'-u'+n; save();
+  go('lessons');
+  setTimeout(function(){
+    const d=document.querySelector('[data-unit="'+code+'-'+n+'"]');
+    if(d){ d.open=true; d.scrollIntoView({block:'center',behavior:'smooth'}); }
+  },120);
+}
+function completeStep(code,n){
+  S.done[code+'-u'+n]=true; save();
+  const st=nextStep();
+  const soon2=st?null:pendingAhead();
+  toast(st?('✅ تمام. الخطوة اللي بعدها: الوحدة '+st.u.n+' في <bdi>'+st.lv.code+'</bdi>'):(soon2?('✅ خلّصت كل الوحدات المتاحة. وحدات <bdi>'+soon2.code+'</bdi> لسه بتتجهز.'):'🎉 خلّصت المسار كله!'));
+  speak(pick(LINES.encourage,'enc'));
+  renderHome();
+  if($('#sc-path').classList.contains('active')) renderPath();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- home (guided) ---------- */
+function renderHome(){
+  if(!S.gender){ renderOnboard(); return; }
+  const st=nextStep();
+  const lv=levelByCode(S.level); const pr=levelProgress(lv);
+  const away=S.lastVisit?Math.floor((Date.now()-S.lastVisit)/864e5):0;
+  let greet;
+  if(!S.name){ greet='أهلاً! أنا '+coach().name+'. إيه اسمك؟'; }
+  else if(away>=2){ greet=pick(LINES.greetAway,'away').replace('{days}',away).replace('{where}',wherePhrase()); }
+  else if(S.lastUnit && (!st || S.lastUnit.indexOf(st.lv.code+'-u')===0)){ greet=pick(LINES.greetBack,'back').replace('{where}',wherePhrase()); }
+  else if(S.lastUnit && st){ greet=pick(LINES.greetNew,'new'); }
+  else { greet=pick(LINES.greetNew,'new'); }
+
+  const roadmap=planLevels().map(function(l){
+    const open=isLevelOpen(l.code);
+    const cur=l.code===planStart();
+    const dc=doneCount(l), tc=unitCount(l);
+    const pct=tc?Math.round(dc/tc*100):0;
+    return '<div class="rm-step '+(open?'open':'locked')+(cur?' cur':'')+'">'
+      +'<span class="rm-dot">'+(open?(pct===100?'✓':pct+'%'):'🔒')+'</span>'
+      +'<div class="rm-body"><b>'+l.code+' · '+l.name+'</b>'
+      +'<span class="small muted">'+dc+' من '+tc+' وحدة</span>'
+      +'<div class="bar" style="margin-top:6px"><i style="width:'+pct+'%"></i></div></div></div>';
+  }).join('');
+
+  const soon = st?null:pendingAhead();
+  const cta = st
+    ? '<div class="card next-card">'
+      +'<div class="wrap" style="justify-content:space-between"><span class="chip soft-chip">خطوتك الجاية</span><span class="chip">'+st.lv.code+'</span></div>'
+      +'<h2 style="margin:8px 0 2px">الوحدة '+st.u.n+' · '+st.u.title+'</h2>'
+      +'<p class="small muted">'+(st.u.aim||'درس واحد بس، وبعده نروح للي بعده.')+'</p>'
+      +'<div class="wrap" style="margin-top:12px"><button class="btn primary big" data-open="'+st.lv.code+':'+st.u.n+'">ابدأ الدرس</button>'
+      +'<button class="btn soft" data-complete="'+st.lv.code+':'+st.u.n+'">خلصته ✅</button></div></div>'
+    : (soon
+        ? '<div class="card next-card"><div class="wrap" style="justify-content:space-between"><span class="chip soft-chip">خطوتك الجاية</span><span class="chip">'+soon.code+'</span></div>'
+          +'<h2 style="margin:8px 0 2px">وحدات '+soon.code+' لسه بتتجهز</h2>'
+          +'<p class="small muted">انت خلّصت كل الوحدات المتاحة. وحدات '+soon.code+' هتنزل هنا أول ما تجهز — لحد ساعتها راجع أي وحدة خلصتها أو اتدرب في الأدوات.</p>'
+          +'<div class="wrap" style="margin-top:12px"><button class="btn primary" data-go="lessons">كل الوحدات</button><button class="btn soft" data-go="speak">اتدرب كلام</button></div></div>'
+        : '<div class="card next-card"><h2 style="margin:0 0 6px">خلّصت المسار كله 🎉</h2><p class="small muted">كل الوحدات الجاهزة خلصت. من المينيو تقدر تفتح IELTS والراديو والكتابة وتفضل تتدرب.</p></div>');
+
+  $('#sc-home').innerHTML=
+    '<div class="hero2">'
+      +'<div class="avatar">'+avatar()+'</div>'
+      +'<div class="hero2-txt"><div class="hi">'+(S.name?('أهلاً '+S.name):'أهلاً بيك')+'</div>'
+      +'<div class="small muted">'+planLabel()+' · 🔥 '+(S.streak||0)+' يوم</div>'
+      +'<div style="margin-top:6px"><button class="chip" data-act="gender" title="بدّل المدرّس">'+coach().name+' · بدّل المدرّس ›</button></div></div>'
+    +'</div>'
+    +'<div class="speech" id="nour-speech"><span class="name">'+coach().name+'</span>'+greet+'</div>'
+    +cta
+    +'<div class="sec-h"><b>خطتي</b><button class="link-btn" data-go="path">كل الخطوات ›</button></div>'
+    +'<div class="roadmap">'+roadmap+'</div>'
+    +'<div class="strip">'
+      +'<div class="stat"><b>'+Object.keys(S.words).length+'</b><span>كلمة في بنكك</span></div>'
+      +'<div class="stat"><b>'+pr.done+'/'+pr.total+'</b><span>وحدات '+lv.code+'</span></div>'
+      +'<div class="stat"><b>'+(S.streak||0)+'</b><span>ستريك</span></div>'
+    +'</div>'
+    +'<div class="sec-h"><b>أدوات</b><span class="small muted">من المينيو كمان</span></div>'
+    +'<div class="tools">'
+      +'<button class="tool" data-go="speak"><i>🎧</i>اتكلم</button>'
+      +'<button class="tool" data-go="lessons"><i>📚</i>كل الوحدات</button>'
+      +'<button class="tool" data-go="words"><i>🗂️</i>الكلمات</button>'
+      +'<button class="tool" data-go="write"><i>✍️</i>اكتب</button>'
+      +'<button class="tool" data-go="exams"><i>📻</i>IELTS</button>'
+      +'<button class="tool" data-go="level"><i>🎯</i>حدد مستواك</button>'
+      +'<button class="tool" data-go="me"><i>📈</i>تقدمي</button>'
+    +'</div>';
+  if(!S.name) setTimeout(askName,300);
+}
+
+/* ---------- path screen ---------- */
+function renderPath(){
+  const st=nextStep();
+  const body=planLevels().map(function(lv){
+    const open=isLevelOpen(lv.code);
+    const dc=doneCount(lv), tc=unitCount(lv);
+    const pct=tc?Math.round(dc/tc*100):0;
+    const units=(lv.units||[]).map(function(u){
+      if(u.pending) return '';
+      const done=!!S.done[lv.code+'-u'+u.n];
+      const isNext=st&&st.lv.code===lv.code&&st.u.n===u.n;
+      const locked=!open;
+      return '<div class="step '+(done?'done':'')+(isNext?' now':'')+(locked?' lock':'')+'">'
+        +'<span class="step-dot">'+(done?'✓':(locked?'🔒':u.n))+'</span>'
+        +'<div class="step-body"><b>الوحدة '+u.n+' · '+u.title+'</b>'
+        +'<span class="small muted">'+(u.aim||'')+'</span>'
+        +(locked?'':'<div class="wrap" style="margin-top:8px">'
+          +(done?'<button class="btn sm soft" data-open="'+lv.code+':'+u.n+'">راجع الدرس</button>'
+                :'<button class="btn sm primary" data-open="'+lv.code+':'+u.n+'">ابدأ</button>'
+                  +'<button class="btn sm soft" data-complete="'+lv.code+':'+u.n+'">خلصته</button>')
+          +'</div>')
+        +'</div></div>';
+    }).join('');
+    return '<div class="lvl-card '+(open?'open':'locked')+'">'
+      +'<div class="lvl-head"><div><b>'+lv.code+' · '+lv.name+'</b><div class="small muted">'+dc+' من '+tc+' وحدة · '+pct+'%</div></div>'
+      +(open?'<span class="chip">'+(pct===100?'مكتمل ✓':'مفتوح')+'</span>':'<span class="chip">🔒 يفتح بعد '+planLevels()[levelIndex(lv.code)-1].code+'</span>')+'</div>'
+      +'<div class="bar" style="margin:8px 0 10px"><i style="width:'+pct+'%"></i></div>'
+      +(open?units:'')
+      +'</div>';
+  }).join('');
+  $('#sc-path').innerHTML=
+    '<h1 class="page-h">مساري</h1>'
+    +'<p class="small muted" style="margin-bottom:12px">خطة واحدة واضحة: وحدة ورا وحدة، ومفيش حاجة مفتوحة قبل وقتها. ابدأ من '+planStart()+' لحد B2.</p>'
+    +'<div class="wrap" style="margin-bottom:14px"><button class="btn soft sm" data-go="level">🎯 عيد اختبار تحديد المستوى</button>'
+    +'<button class="btn soft sm" data-go="lessons">📚 كل الوحدات</button></div>'
+    +body;
+}
+
+/* ---------- placement test ---------- */
+const PLACE=[
+  {q:'She ___ to work every day.', a:['go','goes','going','gone'], c:1, lv:'A1'},
+  {q:'There ___ two chairs in the room.', a:['is','are','be','was'], c:1, lv:'A1'},
+  {q:'I have lived here ___ 2019.', a:['for','since','from','during'], c:1, lv:'A2'},
+  {q:'If it rains, we ___ at home.', a:['stay','will stay','stayed','would stay'], c:1, lv:'A2'},
+  {q:'He is the man ___ car was stolen.', a:['who','which','whose','whom'], c:2, lv:'B1'},
+  {q:'I wish I ___ more time yesterday.', a:['have','had','will have','would have'], c:1, lv:'B1'},
+  {q:'By next June, she ___ here for five years.', a:['works','will work','will have worked','worked'], c:2, lv:'B2'},
+  {q:'The report needs ___ before Friday.', a:['to finish','finishing','finished','finish'], c:1, lv:'B2'},
+  {q:'Choose the closest meaning: "I am swamped."', a:['I am free','I am very busy','I am tired','I am late'], c:1, lv:'B1'},
+  {q:'Which is most polite at work?', a:['Send it now.','Could you send it when you get a chance?','I need it.','Why is it late?'], c:1, lv:'A2'}
+];
+let place={i:0,score:0,picked:null,done:false};
+function renderLevel(){
+  const host=$('#sc-level');
+  if(place.done){
+    const lvl=placeResult();
+    host.innerHTML='<h1 class="page-h">مستواك</h1>'
+      +'<div class="card next-card"><div class="wrap" style="justify-content:space-between"><span class="chip">نتيجتك</span><span class="chip">'+place.score+' / '+PLACE.length+'</span></div>'
+      +'<h2 style="margin:8px 0 4px">تبدأ من <bdi>'+lvl+'</bdi></h2>'
+      +'<p class="small muted">ده تقدير من الأسئلة بس. مهمة الكلام اللي تحت هي اللي تأكد المستوى.</p>'
+      +'<div class="wrap" style="margin-top:12px"><button class="btn primary" data-plan="'+lvl+'">امشي على الخطة دي</button>'
+      +'<button class="btn soft" data-retake="1">أعد الاختبار</button></div></div>'
+      +'<div class="sec-h"><b>مهمة الكلام (فيديو)</b><span class="small muted">دقيقة واحدة</span></div>'
+      +'<div class="card"><p class="small">اختار موضوع، اتكلم دقيقة من غير قراية، وسجّل نفسك.</p>'
+      +vtWidgetHtml()
+      +'</div>';
+    return;
+  }
+  const q=PLACE[place.i];
+  host.innerHTML='<h1 class="page-h">حدد مستواك</h1>'
+    +'<p class="small muted" style="margin-bottom:10px">10 أسئلة سريعة. جاوب من غير بحث — الغلط هنا مفيد.</p>'
+    +'<div class="bar"><i style="width:'+Math.round(place.i/PLACE.length*100)+'%"></i></div>'
+    +'<div class="card" style="margin-top:14px"><div class="small muted">سؤال '+(place.i+1)+' من '+PLACE.length+'</div>'
+    +'<h2 style="margin:6px 0 12px" dir="ltr">'+q.q+'</h2>'
+    +q.a.map(function(t,i){ return '<button class="opt'+(place.picked===i?' picked':'')+'" dir="ltr" data-pickq="'+i+'">'+t+'</button>'; }).join('')
+    +'</div>';
+}
+function placeResult(){ if(place.score>=9) return 'B2'; if(place.score>=7) return 'B1'; if(place.score>=4) return 'A2'; return 'A1'; }
+
+/* ---------- drawer ---------- */
+function buildDrawer(){
+  if($('#drawer')) return;
+  const d=document.createElement('div');
+  d.id='drawer'; d.className='drawer'; d.innerHTML=
+    '<div class="drawer-panel">'
+    +'<div class="drawer-head"><b>المينيو</b><button class="icon-btn" data-drawer="close" aria-label="اقفل">✕</button></div>'
+    +'<div class="drawer-sec">مسارك</div>'
+    +'<button class="drawer-item" data-go="home"><i>🏠</i>الرئيسية</button>'
+    +'<button class="drawer-item" data-go="path"><i>🧭</i>مساري</button>'
+    +'<button class="drawer-item" data-go="me"><i>📈</i>تقدمي</button>'
+    +'<div class="drawer-sec">تدريب</div>'
+    +'<button class="drawer-item" data-go="speak"><i>🎧</i>اتكلم وشادوينج</button>'
+    +'<button class="drawer-item" data-go="talk"><i>💬</i>محادثة</button>'
+    +'<button class="drawer-item" data-go="words"><i>🗂️</i>الكلمات</button>'
+    +'<button class="drawer-item" data-go="write"><i>✍️</i>اكتب</button>'
+    +'<div class="drawer-sec">امتحان</div>'
+    +'<button class="drawer-item" data-go="level"><i>🎯</i>اختبار تحديد المستوى</button>'
+    +'<button class="drawer-item" data-go="exams"><i>📻</i>IELTS والراديو <span class="chip">من B1</span></button>'
+    +'<div class="drawer-sec">إعدادات</div>'
+    +'<button class="drawer-item" data-act="gender"><i>🎭</i>غيّر المدرّس</button>'
+    +'<button class="drawer-item" data-act="sound"><i>🔈</i>الصوت: '+(S.sound?'شغال':'مقفول')+'</button>'
+    +'</div>';
+  document.body.appendChild(d);
+  d.addEventListener('click',function(e){ if(e.target===d) closeDrawer(); });
+}
+function openDrawer(){ buildDrawer(); $('#drawer').classList.add('show'); document.body.classList.add('no-scroll'); }
+function closeDrawer(){ const d=$('#drawer'); if(d) d.classList.remove('show'); document.body.classList.remove('no-scroll'); }
+
+/* ---------- name step ---------- */
+function askName(){
+  const host=$('#sc-home');
+  const old=$('#name-step'); if(old) old.remove();
+  const box=document.createElement('div');
+  box.id='name-step'; box.className='card name-step';
+  box.innerHTML='<div class="small muted">خطوة 1 من 1</div>'
+    +'<h2 style="margin:6px 0 10px">إيه اسمك؟</h2>'
+    +'<p class="small muted" style="margin-bottom:10px">هستخدمه في الكلام معاك. تقدر تغيّره بعدين من المينيو.</p>'
+    +'<input id="name-in" class="name-in" placeholder="اكتب اسمك" autocomplete="off" maxlength="20">'
+    +'<button class="btn primary big" id="name-ok" style="margin-top:12px;width:100%">التالي ↓</button>';
+  host.insertBefore(box,host.firstChild);
+  const inp=box.querySelector('#name-in'); inp.focus();
+  const ok=function(){
+    const v=inp.value.trim(); if(!v){ inp.focus(); return; }
+    S.name=v.split(/\s+/)[0]; save();
+    renderHome(); window.scrollTo({top:0,behavior:'smooth'});
+    speak('أهلاً '+S.name+'، خلينا نبدأ.');
+    toast('تمام يا '+S.name+' 👋');
+  };
+  box.querySelector('#name-ok').onclick=ok;
+  inp.addEventListener('keydown',function(e){ if(e.key==='Enter') ok(); });
+  box.scrollIntoView({block:'center',behavior:'smooth'});
+}
+
+/* ---------- router additions ---------- */
+const _go=go;
+go=function(id){
+  _go(id);
+  if(id==='path') renderPath();
+  if(id==='level') renderLevel();
+  if($('#drawer')) closeDrawer();
+  window.scrollTo(0,0);
+};
+
+/* ---------- delegated clicks ---------- */
+document.addEventListener('click',function(e){
+  const dr=e.target.closest('[data-drawer]');
+  if(dr){ openDrawer(); return; }
+  const op=e.target.closest('[data-open]');
+  if(op){ const p=op.dataset.open.split(':'); openUnit(p[0],parseInt(p[1],10)); return; }
+  const cp=e.target.closest('[data-complete]');
+  if(cp){ const p=cp.dataset.complete.split(':'); completeStep(p[0],parseInt(p[1],10)); return; }
+  const pk=e.target.closest('[data-pickq]');
+  if(pk){
+    const i=parseInt(pk.dataset.pickq,10);
+    place.picked=i;
+    if(i===PLACE[place.i].c) place.score++;
+    setTimeout(function(){ place.i++; place.picked=null; if(place.i>=PLACE.length){ place.done=true; } renderLevel(); },260);
+    return;
+  }
+  const pl=e.target.closest('[data-plan]');
+  if(pl){
+    const code=pl.dataset.plan;
+    LS.set('planStart',code); S.level=code; save();
+    toast('خطتك بقت تبدأ من <bdi>'+code+'</bdi>');
+    renderLevel(); renderHome(); go('path');
+    return;
+  }
+  const rt=e.target.closest('[data-retake]');
+  if(rt){ place={i:0,score:0,picked:null,done:false}; renderLevel(); return; }
+});
+
+/* ---------- boot hook ---------- */
+document.addEventListener('DOMContentLoaded',function(){
+  buildDrawer();
+  const mb=$('#menu-btn'); if(mb) mb.onclick=openDrawer;
+  if(!S.gender){ return; }
+  if(!LS.get('planStart','')){ LS.set('planStart', S.level||'A1'); }
+  renderHome();
+});
+/* ================= Nour v3 — step-by-step lesson ================= */
+let LZ={lv:null,u:null,stage:0,q:0,ok:0,answered:false,rec:null,chunks:[],url:null,recording:false,done:false};
+const LZ_STAGES=['شرح','تمرين','سجّل'];
+
+function unitOf(code,n){
+  const lv=levelByCode(code);
+  const u=(lv.units||[]).find(function(x){return x.n===n;});
+  return u?{lv:lv,u:u}:null;
+}
+function startLesson(code,n){
+  const d=unitOf(code,n); if(!d){ toast('الوحدة مش موجودة'); return; }
+  LZ={lv:d.lv,u:d.u,stage:0,q:0,ok:0,answered:false,rec:null,chunks:[],url:null,recording:false,done:false};
+  S.level=code; S.lastUnit=code+'-u'+n; save();
+  go('lesson');
+}
+function lzNext(){ LZ.stage++; LZ.q=0; LZ.answered=false; renderLesson(); window.scrollTo(0,0); }
+function lzPrev(){ if(LZ.stage>0){ LZ.stage--; renderLesson(); window.scrollTo(0,0);} }
+
+function lzBar(){
+  const pct=Math.round((LZ.stage)/(LZ_STAGES.length)*100);
+  return '<div class="lz-top"><button class="icon-btn" data-lz="back" aria-label="رجوع">→</button>'
+    +'<div class="lz-bar"><i style="width:'+pct+'%"></i></div>'
+    +'<span class="lz-count">'+(LZ.stage+1)+'/'+LZ_STAGES.length+'</span></div>';
+}
+
+function renderLesson(){
+  const host=$('#sc-lesson'); if(!host) return;
+  const u=LZ.u, lv=LZ.lv;
+  if(LZ.done){
+    const st=nextStep();
+    host.innerHTML='<div class="lz-done"><div class="lz-tick">✓</div>'
+      +'<h1>خلصت الوحدة '+u.n+'</h1>'
+      +'<p class="muted small">'+u.title+'</p>'
+      +(st?'<div class="card next-card" style="margin-top:16px"><div class="small muted">الخطوة الجاية</div><h2 style="margin:6px 0 2px">الوحدة '+st.u.n+' · '+st.u.title+'</h2><div class="wrap" style="margin-top:12px"><button class="btn primary big" data-lz="next-unit">يلا نكمّل</button><button class="btn soft" data-go="home">الرئيسية</button></div></div>'
+           :'<p class="small muted">ده آخر حاجة في المسار. من المينيو تقدر تفتح IELTS والراديو والكتابة.</p><button class="btn primary" data-go="home" style="margin-top:12px">الرئيسية</button>')
+      +'</div>';
+    return;
+  }
+  let body='';
+  if(LZ.stage===0) body=lzExplain();
+  else if(LZ.stage===1) body=lzQuiz();
+  else body=lzSpeak();
+  host.innerHTML=lzBar()+body;
+}
+
+/* ---- stage 1: explain ---- */
+function lzExplain(){
+  const u=LZ.u;
+  const rules=(u.grammar||[]).map(function(g,i){
+    return '<div class="lz-rule"><div class="lz-rule-n">'+(i+1)+'</div><div><div>'+g.r+'</div>'
+      +'<div class="lz-eg" dir="ltr"><span>'+g.e+'</span><button class="mini" data-say="'+esc(g.e)+'">🔊</button></div></div></div>';
+  }).join('');
+  const vocab=(u.vocab||[]).map(function(v){
+    return '<div class="lz-word"><div><b dir="ltr">'+v[0]+'</b><span class="small muted">'+v[1]+'</span></div>'
+      +'<button class="mini" data-say="'+esc(v[0])+'">🔊</button></div>';
+  }).join('');
+  const phrases=(u.phrases||[]).map(function(p){
+    return '<div class="lz-phrase">'+p+'</div>';
+  }).join('');
+  return '<div class="lz-head"><span class="chip">الوحدة '+u.n+'</span><h1>'+u.title+'</h1><p class="small muted">'+u.aim+'</p></div>'
+    +'<div class="card"><div class="lz-h2">① القاعدة</div>'+rules+'</div>'
+    +(vocab?'<div class="card" style="margin-top:12px"><div class="lz-h2">② كلمات الوحدة</div>'+vocab+'</div>':'')
+    +(phrases?'<div class="card" style="margin-top:12px"><div class="lz-h2">③ جُمل جاهزة</div>'+phrases+'</div>':'')
+    +'<div class="lz-foot"><button class="btn primary big" data-lz="next">فهمت، يلا نتمرن →</button></div>';
+}
+
+/* ---- stage 2: quiz ---- */
+function lzQuiz(){
+  const u=LZ.u; const qs=u.quiz||[];
+  if(!qs.length){ return '<div class="card"><p>مفيش تمرين في الوحدة دي.</p><button class="btn primary" data-lz="next">التالي</button></div>'; }
+  const q=qs[LZ.q];
+  const pct=Math.round(LZ.q/qs.length*100);
+  let answerArea;
+  if(q.t==='gap'){
+    answerArea='<div class="lz-gap"><input id="lz-in" class="name-in" dir="ltr" placeholder="…" autocomplete="off"><button class="btn primary" data-lz="check">تحقق</button></div>';
+  }else{
+    answerArea=(q.opts||[]).map(function(o,i){
+      return '<button class="opt" dir="ltr" data-lzq="'+i+'">'+o+'</button>';
+    }).join('');
+  }
+  const fb=LZ.answered
+    ? '<div class="lz-fb '+(LZ.lastOk?'good':'bad')+'">'+(LZ.lastOk?'✅ صح':'❌ لأ')+(q.why?'<div class="small">'+q.why+'</div>':'')+'</div>'
+      +'<button class="btn primary big" data-lz="nextq" style="width:100%;margin-top:10px">'+(LZ.q+1<qs.length?'السؤال اللي بعده →':'خلاص، يلا نتكلم →')+'</button>'
+    : '';
+  return '<div class="lz-head"><span class="chip">تمرين · '+LZ_STAGES[1]+'</span><h1 style="font-size:1.2rem">سؤال '+(LZ.q+1)+' من '+qs.length+'</h1></div>'
+    +'<div class="bar" style="margin-bottom:14px"><i style="width:'+pct+'%"></i></div>'
+    +'<div class="card"><h2 dir="ltr" style="font-size:1.15rem;margin-bottom:14px">'+q.q+'</h2>'+answerArea+fb+'</div>'
+    +'<p class="small muted" style="margin-top:10px">مفيش عقاب على الغلط — الغلط هنا جزء من الدرس.</p>';
+}
+
+/* ---- stage 3: speak ---- */
+function lzSpeak(){
+  const u=LZ.u;
+  const t=u.task||{title:'اتكلم دقيقة',steps:['اتكلم عن الوحدة بصوتك دقيقة واحدة.']};
+  const steps=(t.steps||[]).map(function(s,i){ return '<li>'+s+'</li>'; }).join('');
+  const say=(u.phrases||[]).slice(0,3).map(function(p){
+    const clean=p.replace(/<[^>]+>/g,'');
+    return '<button class="btn sm soft" data-say="'+esc(clean.split('—')[0])+'">🔊 '+clean.split('—')[0].slice(0,28)+'</button>';
+  }).join('');
+  return '<div class="lz-head"><span class="chip">'+LZ_STAGES[2]+'</span><h1 style="font-size:1.25rem">'+t.title+'</h1></div>'
+    +'<div class="card"><ol class="lz-steps">'+steps+'</ol></div>'
+    +'<div class="card" style="margin-top:12px"><div class="lz-h2">اسمع الجُمل الأول</div><div class="wrap">'+say+'</div></div>'
+    +'<div class="card" style="margin-top:12px"><div class="lz-h2">سجّل نفسك</div>'
+      +'<div class="wrap"><button class="btn '+(LZ.recording?'warm':'primary')+'" data-lz="rec">'+(LZ.recording?'⏹ وقّف':'🎙️ سجّل')+'</button></div>'
+      +(LZ.url?'<audio controls src="'+LZ.url+'" style="width:100%;margin-top:10px"></audio>':'')
+      +'<p class="small muted" style="margin-top:8px">التسجيل على جهازك بس، مفيش حاجة بتترفع لوحدها.</p></div>'
+    +'<div class="lz-foot"><button class="btn soft" data-lz="prev">→ رجوع</button><button class="btn primary big" data-lz="finish">خلصت الوحدة ✓</button></div>';
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+/* ---- audio recorder ---- */
+async function lzRecToggle(){
+  if(LZ.recording){ try{ LZ.rec.stop(); }catch(e){} if(LZ.stream){ try{ LZ.stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} LZ.stream=null; } return; }
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  try{ LZ.stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ toast('اسمح بالوصول للميكروفون من إعدادات المتصفح'); return; }
+  LZ.chunks=[]; const mr=new MediaRecorder(LZ.stream);
+  mr.ondataavailable=function(e){ if(e.data.size) LZ.chunks.push(e.data); };
+  mr.onstop=function(){
+    if(LZ.stream){ (LZ.stream.getTracks()||[]).forEach(function(t){ t.stop(); }); }
+    LZ.stream=null; LZ.rec=null;
+    if(LZ.url) URL.revokeObjectURL(LZ.url);
+    LZ.url=URL.createObjectURL(new Blob(LZ.chunks,{type:'audio/webm'}));
+    LZ.recording=false; renderLesson();
+  };
+  LZ.rec=mr; mr.start(250); LZ.recording=true; renderLesson();
+}
+
+/* ---- clicks ---- */
+document.addEventListener('click',function(e){
+  const b=e.target.closest('[data-lz]');
+  if(b){
+    const a=b.dataset.lz;
+    if(a==='next') return lzNext();
+    if(a==='prev') return lzPrev();
+    if(a==='back'){ return go('path'); }
+    if(a==='rec'){ return lzRecToggle(); }
+    if(a==='finish'){
+      LZ.done=true;
+      const code=LZ.lv.code, n=LZ.u.n;
+      S.done[code+'-u'+n]=true; save();
+      renderLesson(); window.scrollTo(0,0);
+      speak(pick(LINES.encourage,'enc'));
+      renderHome();
+      return;
+    }
+    if(a==='next-unit'){ const st=nextStep(); if(st) startLesson(st.lv.code,st.u.n); return; }
+    if(a==='check'){
+      const inp=$('#lz-in'); const q=(LZ.u.quiz||[])[LZ.q];
+      const val=(inp?inp.value:'').trim().toLowerCase().replace(/[.!?]/g,'');
+      const good=(q.a||[]).some(function(x){ return x.toLowerCase().replace(/[.!?]/g,'')===val; });
+      LZ.answered=true; LZ.lastOk=good; if(good) LZ.ok++;
+      renderLesson(); window.scrollTo(0,0);
+      return;
+    }
+    if(a==='nextq'){
+      const qs=LZ.u.quiz||[];
+      if(LZ.q+1<qs.length){ LZ.q++; LZ.answered=false; renderLesson(); window.scrollTo(0,0); }
+      else { LZ.stage=2; renderLesson(); window.scrollTo(0,0); }
+      return;
+    }
+  }
+  const qo=e.target.closest('[data-lzq]');
+  if(qo){
+    const q=(LZ.u.quiz||[])[LZ.q];
+    const good=parseInt(qo.dataset.lzq,10)===q.a;
+    LZ.answered=true; LZ.lastOk=good; if(good) LZ.ok++;
+    renderLesson(); window.scrollTo(0,0);
+    return;
+  }
+  const sy=e.target.closest('[data-say]');
+  if(sy){ speak(sy.dataset.say); return; }
+});
+
+/* ---- route ---- */
+const _go3=go;
+go=function(id){
+  _go3(id);
+  if(id==='lesson') renderLesson();
+  window.scrollTo(0,0);
+};
+openUnit=function(code,n){ startLesson(code,n); };
+/* ================= Nour v4 — placement test: real score + review ================= */
+/* explanations for each wrong option (index-aligned with PLACE[i].a) */
+const WHY_WRONG=[
+  ['go للمضارع مع I/you/we/they، مش مع she.','going بتيجي بعد be (she is going) مش لوحدها.','gone تصريف تالت بعد have، ومش مكانها هنا.'],
+  ['is للمفرد، وهنا عندنا اتنين (two chairs).','be مش بيتصرف لوحده في الجملة.','was ماضي، والكلام عن الحاضر.'],
+  ['for بتيجي مع مدة (for five years) مش مع سنة بداية.','from مش بنستخدمها كده مع المضارع التام.','during مع فترة، مش نقطة بداية زي 2019.'],
+  ['stay من غير will مش طبيعية في نتيجة الشرط الأول.','stayed ماضي، والشرط هنا عن حاضر/مستقبل.','would stay للحالة التخيلية (second conditional) مش للشرط الأول.'],
+  ['who للشخص اللي بيعمل الفعل، مش للملكية.','which للأشياء، مش للأشخاص.','whom مفعول به، مش ملكية.'],
+  ['have مضارع، وwish عن حاجة فاتت بيتطلب ماضي.','will مش بتيجي بعد wish.','would have لازم بعدها had + التصريف التالت.'],
+  ['works مضارع بسيط ومش بيدي معنى "هتبقى خلّصت المدة".','will work مش بتبيّن إن الخمس سنين هتكتمل.','worked ماضي، والجملة عن المستقبل.'],
+  ['to finish معناه إن التقرير هو اللي هينفّذ، وده مش المقصود.','finished مش الشكل الصح بعد need.','finish من غير ing مش صح في التركيب ده.'],
+  ['العكس: free يعني فاضي.','tired يعني تعبان، مش نفس المعنى.','late يعني متأخر.'],
+  ['أمر مباشر وجاف في بيئة العمل.','مباشر جدًا من غير طلب مؤدب.','فيه اتهام للمخاطب، مش أسلوب مؤدب.']
+];
+const WHY_OK=[
+  'مع she في المضارع البسيط بنزود -s: goes.',
+  'two chairs جمع، فبنستخدم are.',
+  'since مع نقطة بداية محددة في الزمن زي 2019.',
+  'الشرط الأول: If + مضارع، والنتيجة will + المصدر.',
+  'whose للملكية (عربيته اتسرقت).',
+  'I wish عن حاجة فاتت بيتطلب الماضي: had.',
+  'By + وقت مستقبلي بيدي future perfect: will have worked.',
+  'need + ing معناها إن الحاجة محتاجة تتعمل.',
+  'swamped معناها غرقان في شغل = مشغول جدًا.',
+  'Could you … when you get a chance? أسلوب مؤدب ومهني.'
+];
+function placeResult(){
+  const s=place.score||0;
+  if(s>=9) return 'B2';
+  if(s>=7) return 'B1';
+  if(s>=4) return 'A2';
+  return 'A1';
+}
+function reviewRow(q,idx,ans){
+  const right=q.a[q.c];
+  const mine=(ans&&ans.pick!=null&&q.a[ans.pick]!=null)?q.a[ans.pick]:'—';
+  const ok=!!(ans&&ans.ok);
+  const why=ok?((WHY_OK[idx]||q.why||'')):((WHY_WRONG[idx]&&WHY_WRONG[idx][ans?ans.pick:0])||q.why||'');
+  return '<div class="rv '+(ok?'ok':'no')+'">'
+    +'<div class="rv-q"><span class="rv-b">'+(ok?'✓':'✗')+'</span><span dir="ltr">'+q.q+'</span></div>'
+    +'<div class="rv-line"><span class="muted">إجابتك:</span> <bdi dir="ltr">'+mine+'</bdi></div>'
+    +(ok?'':'<div class="rv-line"><span class="muted">الصح:</span> <b dir="ltr">'+right+'</b></div>')
+    +'<div class="rv-why">'+why+'</div></div>';
+}
+function renderLevel(){
+  const host=$('#sc-level');
+  if(place.done){
+    const lvl=placeResult();
+    const answers=place.answers||[];
+    const review=PLACE.map(function(q,i){ return reviewRow(q,i,answers[i]); }).join('');
+    host.innerHTML='<h1 class="page-h">مستواك</h1>'
+      +'<div class="card next-card"><div class="wrap" style="justify-content:space-between"><span class="chip">نتيجتك</span><span class="chip">'+place.score+' / '+PLACE.length+'</span></div>'
+      +'<h2 style="margin:8px 0 4px">تبدأ من <bdi>'+lvl+'</bdi></h2>'
+      +'<p class="small muted">التقدير ده من '+PLACE.length+' أسئلة: 0–3 = A1، 4–6 = A2، 7–8 = B1، 9–10 = B2. مهمة الكلام اللي تحت هي اللي تأكد المستوى.</p>'
+      +'<div class="wrap" style="margin-top:12px"><button class="btn primary" data-plan="'+lvl+'">امشي على الخطة دي</button>'
+      +'<button class="btn soft" data-retake="1">أعد الاختبار</button></div></div>'
+      +'<div class="sec-h"><b>تصحيح الأسئلة</b><span class="small muted">'+place.score+' صح من '+PLACE.length+'</span></div>'
+      +'<div class="card rv-wrap">'+review+'</div>'
+      +'<div class="sec-h"><b>مهمة الكلام (فيديو)</b><span class="small muted">دقيقة واحدة</span></div>'
+      +'<div class="card"><p class="small">الفيديو مش بيدخل في حساب مستواك — هو لتقييم النطق بس. اختار موضوع من التلاتة، اتكلم دقيقة من غير قراية، وسجّل نفسك.</p>'
+      +'<div class="lz-h2" style="margin-top:8px">المواضيع</div>'
+      +'<div class="vt-topic"><b dir="ltr">1. Talk about your normal day.</b><span class="small muted">يومك من الصبح للليل: بتصحى امتى، بتعمل إيه، وبتنام امتى.</span></div>'
+      +'<div class="vt-topic"><b dir="ltr">2. Describe your hometown.</b><span class="small muted">بلدك: كبيرة ولا صغيرة، وإيه أكتر حاجة بتحبها فيها.</span></div>'
+      +'<div class="vt-topic"><b dir="ltr">3. What do you do for work?</b><span class="small muted">شغلك أو دراستك، وإيه أصعب حاجة فيها.</span></div>'
+      +vtWidgetHtml()
+      +'</div>';
+    return;
+  }
+  const q=PLACE[place.i];
+  host.innerHTML='<h1 class="page-h">حدد مستواك</h1>'
+    +'<p class="small muted" style="margin-bottom:10px">10 أسئلة سريعة. جاوب من غير بحث — التصحيح بيظهر في الآخر.</p>'
+    +'<div class="bar"><i style="width:'+Math.round(place.i/PLACE.length*100)+'%"></i></div>'
+    +'<div class="card" style="margin-top:14px"><div class="small muted">سؤال '+(place.i+1)+' من '+PLACE.length+'</div>'
+    +'<h2 style="margin:6px 0 12px" dir="ltr">'+q.q+'</h2>'
+    +q.a.map(function(t,i){ return '<button class="opt'+(place.picked===i?' picked':'')+'" dir="ltr" data-pickq="'+i+'">'+t+'</button>'; }).join('')
+    +'</div>';
+}
+
+/* record every answer (runs after the base handler, before it advances) */
+document.addEventListener('click',function(e){
+  const b=e.target.closest('[data-pickq]');
+  if(!b) return;
+  const pick=parseInt(b.dataset.pickq,10);
+  const qi=place.i;
+  if(qi>=PLACE.length) return;
+  place.answers=place.answers||[];
+  if(!place.answers[qi]) place.answers[qi]={q:qi,pick:pick,ok:pick===PLACE[qi].c};
+});
+
+/* keep answers across the base retake reset */
+document.addEventListener('click',function(e){
+  const r=e.target.closest('[data-retake]');
+  if(r){ place.answers=[]; }
+},true);
+/* ================= Nour v5 — placement invite after the name step ================= */
+const _renderHome5=renderHome;
+renderHome=function(){
+  _renderHome5();
+  if(!S.gender || !S.name) return;
+  if(LS.get('startDecided',false)) return;
+  const host=$('#sc-home'); if(!host || $('#invite-card')) return;
+  const card=document.createElement('div');
+  card.id='invite-card'; card.className='card invite-card';
+  card.innerHTML='<span class="chip">خطوة أولى · 5 دقايق</span>'
+    +'<h2 style="margin:8px 0 6px">اعرف مستواك قبل ما تبدأ</h2>'
+    +'<p class="small muted">10 أسئلة سريعة + مهمة كلام بالكاميرا. الأسئلة هي اللي بتحدد مستواك، والفيديو لتقييم النطق. بعدها تتبني لك خطة على مقاسك.</p>'
+    +'<div class="wrap" style="margin-top:12px"><button class="btn primary big" data-invite="test">حدد مستواك</button>'
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نور · تعلّم إنجليزي بالمواقف | Mawqif English</title>
+<meta name="description" content="تطبيق تعلّم إنجليزي: مدرّسة شخصية بالصوت، محادثات بالمواقف، وحدات A1 وA2 وBusiness، شادوينج، وبنك كلمات بمراجعة متباعدة. مجاني بالكامل ويعمل بدون سيرفر.">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%230f766e'/><text x='50' y='70' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'>ن</text></svg>">
+<style>:root{
+  --bg:#f6f4ef; --card:#ffffff; --ink:#14202b; --muted:#5d6b78; --line:#e6e1d6;
+  --brand:#0f766e; --brand-2:#0a5f57; --brand-soft:#e3f2ee;
+  --warm:#b45309; --warm-soft:#fdf0dd; --rose:#b13a52; --rose-soft:#fbe9ec;
+  --radius:18px; --shadow:0 1px 2px rgba(20,32,43,.05), 0 10px 28px rgba(20,32,43,.06);
+  --nav-h:64px;
+}
+html[data-theme="dark"]{
+  --bg:#0f1720; --card:#172230; --ink:#eef3f8; --muted:#9fb0c0; --line:#26333f;
+  --brand:#2bb3a0; --brand-2:#1f9c8b; --brand-soft:#123029;
+  --warm:#f0b27a; --warm-soft:#2a2318; --rose:#ef8fa0; --rose-soft:#2c1c21;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); min-height:100vh;
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+  font-size:16px; line-height:1.8; -webkit-text-size-adjust:100%;
+  padding-bottom:calc(var(--nav-h) + 12px);
+}
+.en{direction:ltr; unicode-bidi:isolate; font-family:ui-sans-serif,system-ui,"Segoe UI",Arial,sans-serif; font-weight:600}
+h1,h2,h3,h4{margin:0 0 .35em; line-height:1.4}
+h1{font-size:clamp(1.35rem,4.6vw,1.9rem)}
+h2{font-size:clamp(1.15rem,3.6vw,1.5rem)}
+h3{font-size:1.05rem}
+p{margin:0 0 .8em}
+a{color:var(--brand); text-decoration:none}
+.small{font-size:.9rem}
+.muted{color:var(--muted)}
+.screen{display:none; padding:14px 16px 8px; max-width:880px; margin:0 auto}
+.screen.active{display:block}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px}
+.row{display:flex; gap:10px; align-items:center}
+.wrap{display:flex; flex-wrap:wrap; gap:8px}
+.btn{
+  font:inherit; font-weight:700; border-radius:14px; border:1px solid transparent; padding:11px 18px;
+  cursor:pointer; background:var(--card); color:var(--ink); border-color:var(--line);
+}
+.btn.primary{background:var(--brand); color:#fff; border-color:transparent}
+.btn.primary:hover{background:var(--brand-2)}
+.btn.soft{background:var(--brand-soft); color:var(--brand-2); border-color:transparent}
+.btn.warm{background:var(--warm-soft); color:var(--warm); border-color:transparent}
+.btn.sm{padding:7px 13px; font-size:.86rem; border-radius:11px}
+.btn:disabled{opacity:.5; cursor:not-allowed}
+.chip{font-size:.82rem; padding:4px 11px; border-radius:999px; background:var(--card); border:1px solid var(--line); color:var(--muted); white-space:nowrap}
+.chip b{color:var(--ink)}
+
+/* top bar */
+.topbar{
+  position:sticky; top:0; z-index:40; background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:saturate(140%) blur(10px); border-bottom:1px solid var(--line);
+}
+.topbar .inner{max-width:880px; margin:0 auto; padding:9px 16px; display:flex; align-items:center; gap:10px}
+.brand{display:flex; align-items:center; gap:8px; font-weight:800; font-size:.95rem}
+.brand .dot{width:26px;height:26px;border-radius:9px;background:var(--brand);display:grid;place-items:center;color:#fff;font-size:.8rem;font-weight:800}
+.spacer{flex:1}
+.icon-btn{background:var(--card); border:1px solid var(--line); border-radius:12px; width:36px; height:36px; display:grid; place-items:center; cursor:pointer; font-size:1rem}
+
+/* hero / character */
+.hero{
+  border-radius:22px; padding:18px; color:#fff; position:relative; overflow:hidden;
+  background:linear-gradient(135deg,#0f766e 0%, #0b5f58 55%, #0a4f49 100%);
+  box-shadow:0 14px 36px rgba(10,79,73,.28);
+}
+.hero:after{content:""; position:absolute; inset-inline-end:-40px; top:-40px; width:190px; height:190px; border-radius:50%; background:rgba(255,255,255,.08)}
+.hero .hi{font-size:.9rem; opacity:.85}
+.hero h1{color:#fff; margin:.15em 0 .3em; font-size:clamp(1.3rem,5vw,1.7rem)}
+.hero .topic{display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:5px 12px; font-size:.88rem}
+.hero .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+.hero .btn{background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.26); color:#fff}
+.hero .btn.primary{background:#fff; color:#0a4f49}
+.hero .btn:hover{background:rgba(255,255,255,.24)}
+.hero .btn.primary:hover{background:#fff}
+.avatar-wrap{position:absolute; inset-inline-end:14px; top:12px; width:96px; height:96px}
+.avatar{width:96px; height:96px; border-radius:50%; background:rgba(255,255,255,.16); border:2px solid rgba(255,255,255,.35); overflow:hidden; display:grid; place-items:center}
+.avatar svg{width:100%; height:100%; display:block}
+.speech{
+  position:relative; margin:14px 0 0; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22);
+  border-radius:16px; padding:12px 14px; font-size:.95rem; line-height:1.75; min-height:64px;
+}
+.speech .name{font-weight:800; font-size:.82rem; opacity:.9; display:block; margin-bottom:2px}
+.typing{opacity:.85}
+
+/* tiles */
+.tiles{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; align-items:stretch}
+@media(min-width:640px){ .tiles{grid-template-columns:repeat(4,1fr)} }
+.tile{
+  background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 13px;
+  box-shadow:var(--shadow); cursor:pointer; display:flex; flex-direction:column; gap:6px; min-height:0; overflow:hidden;
+  transition:transform .12s ease, border-color .12s ease;
+}
+.tile:hover{transform:translateY(-2px); border-color:#cfd8d4}
+.tile .ico{width:34px; height:34px; border-radius:11px; display:grid; place-items:center; font-size:1rem; background:var(--brand-soft); color:var(--brand-2)}
+.tile b{font-size:.95rem; line-height:1.35}
+.tile span{font-size:.78rem; color:var(--muted); line-height:1.5; display:block}
+.tile b,.tile span{overflow-wrap:anywhere}
+.tile.t2 .ico{background:var(--warm-soft); color:var(--warm)}
+.tile.t3 .ico{background:var(--rose-soft); color:var(--rose)}
+
+/* progress strip */
+.strip{display:flex; gap:8px; margin-top:14px}
+.strip .stat{flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; text-align:center}
+.strip .stat b{display:block; font-size:1.15rem}
+.strip .stat span{font-size:.76rem; color:var(--muted)}
+.bar{height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:8px}
+.bar i{display:block; height:100%; background:var(--brand); width:0; transition:width .4s ease}
+
+/* bottom nav */
+.nav{
+  position:fixed; inset-inline:0; bottom:0; z-index:50; background:color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter:blur(12px); border-top:1px solid var(--line); height:var(--nav-h);
+  display:flex; justify-content:space-around; align-items:center; padding:0 6px;
+}
+.nav button{background:none; border:0; font:inherit; font-size:.7rem; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 10px; cursor:pointer; border-radius:12px}
+.nav button .n-ico{font-size:1.15rem; line-height:1}
+.nav button.active{color:var(--brand); font-weight:800}
+
+/* chat */
+.chat{display:flex; flex-direction:column; gap:10px; margin-top:12px; min-height:220px}
+.msg{max-width:86%; padding:10px 13px; border-radius:16px; font-size:.95rem; line-height:1.7; position:relative}
+.msg.her{background:var(--card); border:1px solid var(--line); align-self:flex-start; border-start-start-radius:5px}
+.msg.me{background:var(--brand); color:#fff; align-self:flex-end; border-start-end-radius:5px}
+.msg .en{color:inherit}
+.msg .score{display:block; font-size:.76rem; opacity:.85; margin-top:5px}
+.mic-bar{display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap}
+.mic{
+  width:56px; height:56px; border-radius:50%; border:0; background:var(--brand); color:#fff; font-size:1.3rem;
+  cursor:pointer; box-shadow:0 8px 20px rgba(15,118,110,.35);
+}
+.mic.listening{background:var(--rose); animation:pulse 1.1s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(177,58,82,.45)}70%{box-shadow:0 0 0 16px rgba(177,58,82,0)}100%{box-shadow:0 0 0 0 rgba(177,58,82,0)}}
+.typebar{flex:1; display:flex; gap:8px; min-width:200px}
+.typebar input{flex:1; font:inherit; padding:10px 13px; border-radius:13px; border:1px solid var(--line); background:var(--card); color:var(--ink)}
+.choices{display:flex; flex-direction:column; gap:8px; margin-top:10px}
+.choice{text-align:start; background:var(--card); border:1px solid var(--line); border-radius:13px; padding:10px 13px; font:inherit; cursor:pointer}
+.choice:hover{border-color:var(--brand); background:var(--brand-soft)}
+
+/* lesson reader */
+.lesson-body h4{margin-top:16px}
+.lesson-body .ex{background:color-mix(in srgb, var(--brand-soft) 55%, var(--card)); border-inline-start:3px solid var(--brand); border-radius:10px; padding:10px 13px; margin:10px 0}
+.lesson-body table{width:100%; border-collapse:collapse; font-size:.92rem; margin:10px 0}
+.lesson-body th,.lesson-body td{border-bottom:1px solid var(--line); padding:7px 9px; text-align:start}
+.lesson-body ul,.lesson-body ol{padding-inline-start:1.2em}
+details{background:var(--card); border:1px solid var(--line); border-radius:14px; margin:8px 0; overflow:hidden}
+details>summary{cursor:pointer; padding:12px 14px; font-weight:700; list-style:none; display:flex; align-items:center; gap:8px}
+details>summary::-webkit-details-marker{display:none}
+details>summary:after{content:"+"; margin-inline-start:auto; color:var(--muted)}
+details[open]>summary:after{content:"–"}
+details .d-body{padding:2px 14px 14px}
+
+/* video facade */
+.vfac{position:relative; width:100%; aspect-ratio:16/9; border-radius:14px; overflow:hidden; background:#0d1418 center/cover no-repeat; cursor:pointer; border:1px solid #0d1418}
+.vfac:after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.6))}
+.vfac .play{position:absolute; inset:0; margin:auto; width:56px; height:56px; border-radius:50%; background:rgba(255,255,255,.94); z-index:2; display:grid; place-items:center}
+.vfac .play:before{content:""; border-style:solid; border-width:10px 0 10px 16px; border-color:transparent transparent transparent #14202b; margin-inline-start:4px}
+.vfac .cap{position:absolute; inset-inline:12px; bottom:8px; z-index:2; color:#fff; font-size:.8rem; font-weight:600}
+.vfac iframe{position:absolute; inset:0; width:100%; height:100%; border:0}
+
+/* flashcard */
+.fc{perspective:1200px; margin:14px 0}
+.fc-inner{position:relative; min-height:180px; transform-style:preserve-3d; transition:transform .45s}
+.fc.flip .fc-inner{transform:rotateY(180deg)}
+.fc-face{position:absolute; inset:0; backface-visibility:hidden; border-radius:18px; display:grid; place-items:center; text-align:center; padding:18px; border:1px solid var(--line); background:var(--card)}
+.fc-face.back{transform:rotateY(180deg)}
+.fc .word{font-size:1.5rem; font-weight:800}
+.fc .ex{font-size:.85rem; color:var(--muted); margin-top:8px}
+
+/* toast */
+.toast{position:fixed; inset-inline:14px; bottom:calc(var(--nav-h) + 14px); max-width:520px; margin:0 auto; background:#14202b; color:#fff; padding:12px 16px; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.28); opacity:0; transform:translateY(10px); transition:.25s; pointer-events:none; z-index:90; font-size:.92rem}
+.toast.show{opacity:1; transform:none}
+.toast b{color:#7fe0cd}
+.sr{position:absolute; inset-inline-start:-9999px}
+
+/* speak screen + 6-item nav */
+.nav.six button{padding:6px 5px; font-size:.65rem}
+.nav.six button .n-ico{font-size:1.1rem}
+#sc-speak ol li{margin-bottom:2px}
+#sc-speak audio{border-radius:10px}
+@media (max-width:360px){ .nav.six button{font-size:.6rem; padding:6px 3px} }
+
+/* ================= v2: guided UI ================= */
+.topbar{position:sticky;top:0;z-index:40;backdrop-filter:saturate(1.2) blur(8px);background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--line)}
+.topbar .inner{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:8px}
+.icon-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);width:38px;height:38px;border-radius:12px;font-size:1.05rem;cursor:pointer}
+.hero2{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
+.hero2 .avatar{width:56px;height:56px;border-radius:50%;overflow:hidden;border:0;background:var(--brand-soft);flex:0 0 auto}
+.hero2 .avatar svg{width:100%;height:100%;display:block}
+.hero2-txt .hi{font-weight:800;font-size:1.15rem}
+.speech{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);position:relative;margin-bottom:14px}
+.speech .name{display:block;font-size:.78rem;font-weight:800;color:var(--brand);margin-bottom:4px}
+.next-card{border:2px solid var(--brand);background:linear-gradient(180deg,var(--brand-soft),var(--card) 55%);margin-bottom:16px}
+.next-card h2{line-height:1.5}
+.btn.big{padding:14px 22px;font-size:1.05rem;border-radius:16px}
+.chip{display:inline-block;background:var(--brand-soft);color:var(--brand-2);border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700}
+.soft-chip{background:var(--card);border:1px solid var(--line);color:var(--muted)}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}
+.link-btn{background:none;border:0;color:var(--brand);font:inherit;font-weight:700;cursor:pointer;padding:0}
+.roadmap{display:flex;flex-direction:column;gap:8px}
+.rm-step{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.rm-step.locked{opacity:.55}
+.rm-step.cur{border-color:var(--brand);box-shadow:var(--shadow)}
+.rm-dot{width:38px;height:38px;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);display:grid;place-items:center;font-weight:800;font-size:.82rem;flex:0 0 auto}
+.rm-body{flex:1;display:flex;flex-direction:column}
+.rm-body b{font-size:.98rem}
+.bar{background:var(--line);border-radius:999px;height:8px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .4s}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 4px}
+.strip .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center}
+.strip .stat b{display:block;font-size:1.25rem;color:var(--brand-2)}
+.strip .stat span{font-size:.76rem;color:var(--muted)}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 6px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.tool i{font-style:normal;font-size:1.4rem}
+.page-h{font-size:clamp(1.4rem,5vw,1.9rem);margin:6px 0 6px}
+.lvl-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.lvl-card.locked{opacity:.6}
+.lvl-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.step{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.step-dot{width:32px;height:32px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:.85rem;flex:0 0 auto}
+.step.done .step-dot{background:var(--brand);color:#fff;border-color:transparent}
+.step.now .step-dot{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.step-body{flex:1;display:flex;flex-direction:column}
+.opt{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.opt.picked{border-color:var(--brand);background:var(--brand-soft)}
+.name-in{width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:1.05rem}
+.name-step{margin-bottom:14px;border:2px solid var(--brand)}
+.drawer{position:fixed;inset:0;background:rgba(10,16,22,.45);z-index:80;display:none}
+.drawer.show{display:block}
+.drawer-panel{position:absolute;inset-inline-end:0;top:0;bottom:0;width:min(320px,86vw);background:var(--card);border-inline-start:1px solid var(--line);padding:14px;overflow:auto}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.drawer-sec{font-size:.74rem;font-weight:800;color:var(--muted);margin:14px 0 6px}
+.drawer-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:none;border:0;border-radius:12px;padding:11px 10px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.drawer-item:hover{background:var(--bg)}
+.drawer-item i{font-style:normal}
+.drawer-item .chip{margin-inline-start:auto}
+body.no-scroll{overflow:hidden}
+.nav.four{grid-template-columns:repeat(4,1fr)}
+
+/* ================= v3: lesson steps ================= */
+.lz-top{display:flex;align-items:center;gap:10px;margin:4px 0 16px}
+.lz-bar{flex:1;height:8px;background:var(--line);border-radius:999px;overflow:hidden}
+.lz-bar>i{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .35s}
+.lz-count{font-size:.8rem;font-weight:800;color:var(--muted)}
+.lz-head h1{margin:8px 0 4px}
+.lz-h2{font-weight:800;margin-bottom:10px;color:var(--brand-2)}
+.lz-rule{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.lz-rule:first-of-type{border-top:0}
+.lz-rule-n{width:26px;height:26px;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);display:grid;place-items:center;font-weight:800;font-size:.8rem;flex:0 0 auto}
+.lz-eg{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--muted);font-size:.92rem}
+.mini{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:2px 8px;cursor:pointer;font-size:.9rem;line-height:1.6}
+.lz-word{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.lz-word:first-of-type{border-top:0}
+.lz-word b{display:block;font-size:1rem}
+.lz-phrase{padding:8px 0;border-top:1px solid var(--line)}
+.lz-phrase:first-of-type{border-top:0}
+.lz-foot{display:flex;gap:10px;margin-top:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lz-foot .btn.big{flex:1}
+.lz-gap{display:flex;gap:8px;align-items:center}
+.lz-gap input{flex:1}
+.lz-fb{margin-top:12px;padding:12px;border-radius:14px;font-weight:700}
+.lz-fb.good{background:var(--brand-soft);color:var(--brand-2)}
+.lz-fb.bad{background:var(--rose-soft);color:var(--rose)}
+.lz-fb .small{font-weight:500;margin-top:4px;opacity:.9}
+.lz-steps{margin:0;padding-inline-start:20px;line-height:2}
+.lz-done{text-align:center;padding:24px 0}
+.lz-tick{width:74px;height:74px;border-radius:50%;background:var(--brand);color:#fff;font-size:2.2rem;display:grid;place-items:center;margin:0 auto 14px;box-shadow:0 12px 30px rgba(15,118,110,.3)}
+
+/* ================= v4: placement review ================= */
+.rv-wrap{padding:8px 14px}
+.rv{padding:12px 0;border-top:1px solid var(--line)}
+.rv:first-child{border-top:0}
+.rv-q{display:flex;gap:8px;align-items:flex-start;font-weight:700}
+.rv-b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;flex:0 0 auto;color:#fff}
+.rv.ok .rv-b{background:var(--brand)}
+.rv.no .rv-b{background:var(--rose)}
+.rv-line{font-size:.9rem;margin-top:6px}
+.rv-why{font-size:.86rem;color:var(--muted);margin-top:6px;background:var(--bg);border-radius:10px;padding:8px 10px}
+.vt-topic{background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:2px}
+.invite-card{border:2px solid var(--brand);background:linear-gradient(180deg,var(--brand-soft),var(--card) 60%);margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="inner">
+    <div class="brand"><span class="dot">ن</span> نور · Mawqif English</div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="menu-btn" aria-label="المينيو">☰</button>
+    <button class="icon-btn" id="theme-btn" aria-label="تبديل الوضع">🌙</button>
+  </div>
+</div>
+
+<main>
+  <section class="screen" id="sc-onboard"></section>
+  <section class="screen active" id="sc-home"></section>
+  <section class="screen" id="sc-path"></section>
+  <section class="screen" id="sc-level"></section>
+  <section class="screen" id="sc-talk"></section>
+  <section class="screen" id="sc-lessons"></section>
+  <section class="screen" id="sc-lesson"></section>
+  <section class="screen" id="sc-speak"></section>
+  <section class="screen" id="sc-words"></section>
+  <section class="screen" id="sc-write"></section>
+  <section class="screen" id="sc-exams"></section>
+  <section class="screen" id="sc-me"></section>
+</main>
+
+<nav class="nav four" aria-label="التنقل">
+  <button data-go="home" class="active"><span class="n-ico">🏠</span>الرئيسية</button>
+  <button data-go="path"><span class="n-ico">🧭</span>مساري</button>
+  <button data-go="speak"><span class="n-ico">🎧</span>اتكلم</button>
+  <button data-go="me"><span class="n-ico">📈</span>تقدمي</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script>/* curriculum data: A1, A2, B1-C1 skeleton, Business, placement, pron */
+const V = {
+  intro:  {id:'GHBa1NYsz1w', t:'عرّف نفسك في الشغل | Introduce Yourself at Work', len:'4:50'},
+  from:   {id:'qW5hGvY830s', t:'إزاي تقول إنت منين بإنجليزي: Where are you from?', len:'2:30'},
+  tion:   {id:'35yEHo_05GA', t:'نطق tion: station, nation, information', len:'2:21'},
+  delay:  {id:'zHBs8SLfts4', t:'قول إنك هتتأخر بأدب | Give a Delay Update', len:'2:43'},
+  disagree:{id:'6Fcr_qFtNV4', t:'قول I don\'t agree بأدب | Disagree Politely in a Meeting', len:'2:48'},
+  email:  {id:'ZC6RY8K71tk', t:'رد على إيميل شغل بأدب | Reply to a Work Email Politely', len:'2:54'},
+  repeat: {id:'ukcMxpa4B2Q', t:'اطلب إعادة الكلام في اجتماع | Could You Repeat That?', len:'4:16'},
+  speak:  {id:'gnnTWWpSIfk', t:'بطّل تقول I talk English | قول I speak English', len:'شورت'},
+  catchv: {id:'ByqwkXKfIhs', t:'قول I didn\'t catch بدل I not understand', len:'شورت'},
+  sorry:  {id:'WPyxc2lB1oQ', t:'Sorry for the delay ولا Thank you for your patience؟', len:'شورت'},
+  meeting:{id:'xm8jE2LA4c8', t:'قول I have a meeting مش I have a meet', len:'شورت'}
+};
+
+/* ============ TRACK 1: GENERAL ENGLISH ============ */
+const GENERAL = [
+{
+  code:'A1', name:'مبتدئ · الأساسيات', status:'ready',
+  goal:'كورس كامل يخليك تعرّف نفسك، تتكلم عن يومك، تشتري وتطلب، وتفهم إنجليزي واضح لما حد يتكلم معاك على مهله.',
+  weeks:'8 – 10 أسابيع', hours:'4 – 5 ساعات في الأسبوع',
+  durationNote:'ده تقدير لخطة مذاكرة، مش وعد بنتيجة. عدد الوحدات 6 + امتحان، وكل وحدة فيها 5 أجزاء.',
+  must:[
+    'فعل الكينونة <span class="en">am / is / are</span>، والنفي والسؤال.',
+    'المضارع البسيط <span class="en">present simple</span> مع <span class="en">-s</span> للـ <span class="en">he/she/it</span>.',
+    '<span class="en">a / an / the</span>، الجمع، <span class="en">this / that / these / those</span>.',
+    '<span class="en">have got</span> و<span class="en">can</span> و<span class="en">there is / are</span>.',
+    'أدوات السؤال: <span class="en">what, where, who, when, how much, how many</span>.',
+    'كلمات: نفسك، العيلة، الأرقام، الوقت، الأكل، الأماكن، المواصلات، أفعال اليوم.',
+    'مواقف: تعرّف نفسك، تسأل عن السعر، تطلب توضيح، تقول إنك مش فاهم.',
+    'نطق: <span class="en">/θ/ /ð/ /v/</span>، ونهايات <span class="en">-s</span>.'
+  ],
+  units:[
+    {
+      n:1, title:'التحيات و to be: عرّف نفسك',
+      aim:'تعرّف نفسك في 6 جُمل من غير ورق، وتستخدم am/is/are صح.',
+      grammar:[
+        {r:'<span class="en">to be</span> لازم يبقى موجود: <span class="en">I am</span> / <span class="en">you are</span> / <span class="en">he is</span> / <span class="en">she is</span> / <span class="en">it is</span> / <span class="en">we are</span> / <span class="en">they are</span>.', e:'I am a teacher. She is from Egypt.'},
+        {r:'الاختصار هو الطبيعي في الكلام: <span class="en">I\'m, you\'re, he\'s, she\'s, we\'re, they\'re</span>.', e:'I\'m Mohamed. They\'re my colleagues.'},
+        {r:'النفي: <span class="en">not</span> بعد الفعل. السؤال: الفعل قبل الضمير.', e:'I\'m not a student. — Are you from Egypt?'},
+        {r:'السن بـ <span class="en">be</span> مش <span class="en">have</span>.', e:'I\'m 25 years old. (مش I have 25 years)'}
+      ],
+      vocab:[['Hello / Hi','أهلاً'],['Good morning','صباح الخير'],['Nice to meet you','تشرّفت بمعرفتك'],['How are you?','إزاي حالك؟'],['I\'m fine, thanks','أنا بخير، شكراً'],['See you later','أشوفك بعدين'],['teacher / engineer / accountant','مدرّس / مهندس / محاسب'],['student','طالب']],
+      phrases:['<span class="en">What\'s your name?</span> — إيه اسمك؟','<span class="en">I\'m Mohamed.</span> — أنا محمد.','<span class="en">Where are you from?</span> — إنت منين؟','<span class="en">Nice to meet you too.</span> — تشرّفت أنا كمان.'],
+      listen:{video:V.intro, steps:[
+        'اسمع الفيديو كامل مرة من غير ترجمة، واكتب 3 كلمات سمعتها.',
+        'اسمع تاني بالترجمة الإنجليزية، وعلّم على الكلمات اللي سمعتها صح.',
+        'اسمع تالت مرة من غير ترجمة، وحدد: إزاي عرّف نفسه؟ إيه أول جملة قالها؟',
+        'اكتب الجُملتين اللي فهمتهم، وسيب أي كلمة ناقصة مكانها فاضي.',
+        'قول الرد بصوتك إنت، مش صوت الفيديو.'
+      ], focus:'في A1 مش لازم تفهم كل كلمة. المطلوب منك تمسك أول جملة وآخر جملة.'},
+      shadow:{video:V.intro, steps:[
+        'اختار 20–30 ثانية من أول الفيديو، واسمعها وإنت ساكت.',
+        'كرّرها واقرا الترجمة بصوت عالي مع المتكلم، مش بعده.',
+        'كرّرها من غير ترجمة. لو ضعت، رجّع المقطع مش الفيديو كله.',
+        'سجّل نفسك على نفس المقطع، واسمع التسجيل وقارن النبرة والسرعة.',
+        'سجّل مرة أخيرة بعد التصحيح، وسيب المقطع وارجع له بعد يومين.'
+      ]},
+      task:{title:'سجّل تعريفك بنفسك في 90 ثانية', steps:[
+        'اكتب 6 جُمل: اسمك، إنت منين، شغلك أو دراستك، حاجة بتحبها، حاجة بتعملها كل يوم، وحاجة عايز تتعلمها.',
+        'اقرا الجُمل بصوت عالي 3 مرات، وفي كل مرة صلّح جملة.',
+        'سجّل نفسك من غير ما تقرا. لو نسيت، كمّل ومتوقفش.',
+        'اسمع التسجيل وعلّم على الأخطاء: to be ناقص، كلمة نطقتها غلط.'
+      ], done:['90 ثانية من غير توقف طويل.','كل جملة فيها فعل.','مفيش «I have 25 years».']},
+      quiz:[
+        {t:'gap', q:'I ___ a teacher.', a:['am',"'m"], why:'مع I بنستخدم am.'},
+        {t:'mcq', q:'اختار الصح:', opts:["She's from Egypt.",'She from Egypt.','She are from Egypt.'], a:0, why:'لازم to be، ومع she → is.'},
+        {t:'mcq', q:'تسأل حد عن اسمه:', opts:["What's your name?",'What your name?','How your name?'], a:0, why:'الفعل بيجي قبل الضمير في السؤال.'},
+        {t:'mcq', q:'اختار الصح:', opts:["I'm 29 years old.",'I have 29 years.','I am 29 years.'], a:0, why:'السن بـ be + years old.'},
+        {t:'gap', q:'They ___ (be) my colleagues.', a:['are'], why:'they → are.'},
+        {t:'mcq', q:'النفي الصح:', opts:["I'm not a student.","I not a student.","I don't a student."], a:0, why:'النفي مع be بـ not بعده.'}
+      ]
+    },
+    {
+      n:2, title:'Where are you from؟ البلد والجنسية والأرقام',
+      aim:'تسأل وتجاوب عن الأصل، وتستخدم الأرقام والأسعار والوقت.',
+      grammar:[
+        {r:'الأصل بـ <span class="en">from</span>، والبلد اسمه زي ما هو.', e:'I\'m from Egypt. She\'s from Turkey.'},
+        {r:'الجنسية شكلها بيتغير: <span class="en">Egyptian, Turkish, Italian, Saudi</span>.', e:'He\'s Italian. They\'re Egyptian.'},
+        {r:'قبل الوظائف المفرد: <span class="en">a / an</span>.', e:'I\'m an accountant. She\'s a doctor.'},
+        {r:'الوقت: <span class="en">o\'clock, half past, quarter to</span>.', e:'It\'s half past seven.'}
+      ],
+      vocab:[['Egypt / Egyptian','مصر / مصري'],['Turkey / Turkish','تركيا / تركي'],['Italy / Italian','إيطاليا / إيطالي'],['Saudi Arabia / Saudi','السعودية / سعودي'],['thirteen / thirty','13 / 30'],['half past','والنص'],['quarter to','إلا ربع'],['How much is it?','بكام؟']],
+      phrases:['<span class="en">Where are you from?</span>','<span class="en">I\'m from Egypt.</span>','<span class="en">What do you do?</span> — بتشتغل إيه؟','<span class="en">How much is this?</span>'],
+      listen:{video:V.from, steps:[
+        'اسمع مرة من غير ترجمة. مين بيسأل ومين بيرد؟',
+        'اسمع تاني بالترجمة، واكتب السؤال والرد الأساسي.',
+        'اسمع تالت مرة، وركّز على نطق <span class="en">from</span> في السؤال وفي الرد.',
+        'قول الرد بنفسك 3 مرات، وسجّل مرة.'
+      ], focus:'<span class="en">from</span> في السؤال واضحة، وفي الرد بتتخفف.'},
+      shadow:{video:V.from, steps:[
+        'اسمع المقطع كامل مرة.',
+        'أعد الترجمة مع المتكلم بصوت عالي.',
+        'أعد من غير ترجمة، وركّز على سرعة <span class="en">I\'m from…</span>.',
+        'سجّل نفسك وقارن.'
+      ]},
+      task:{title:'اكتب 5 أسئلة تسألها لحد جديد', steps:[
+        'اكتب 5 أسئلة: الاسم، الأصل، الشغل، السن، حاجة بيحبها.',
+        'اسأل بيها حد من أصحابك أو زميل، أو سجّل الأسئلة والردود بنفسك.',
+        'اكتب 5 أرقام في يومك: وقت الصحيان، وقت الشغل، سعر المواصلات، رقمك، سنك.',
+        'قول الأرقام بصوت عالي مرة واحدة صح.'
+      ], done:['الأسئلة الخمسة كلها بصيغة سؤال صح.','5 أرقام مكتوبة بالحروف الإنجليزية.']},
+      quiz:[
+        {t:'gap', q:'Where ___ you from?', a:['are'], why:'you → are.'},
+        {t:'gap', q:'She is ___ Turkey.', a:['from'], why:'الأصل بـ from.'},
+        {t:'mcq', q:'حد من إيطاليا، جنسيته:', opts:['Italian','Italia','Italic'], a:0, why:'Italian هي الجنسية.'},
+        {t:'mcq', q:'اختار الصح:', opts:["I'm an accountant.","I'm accountant.",'I have accountant.'], a:0, why:'a/an قبل الوظيفة.'},
+        {t:'gap', q:'It\'s 7:30 → It\'s ___ past seven.', a:['half'], why:'half past = والنص.'},
+        {t:'mcq', q:'السعر بـ:', opts:['How much','How many','How long'], a:0, why:'how much للسعر وغير المعدود.'}
+      ]
+    },
+    {
+      n:3, title:'يومك: present simple',
+      aim:'تحكي عن روتينك اليومي بجُمل صح، وتستخدم كلمات التكرار.',
+      grammar:[
+        {r:'المضارع البسيط للروتين. الفعل زي ما هو مع <span class="en">I/you/we/they</span>، وبيزيد <span class="en">-s</span> مع <span class="en">he/she/it</span>.', e:'I work in a bank. He works in a bank.'},
+        {r:'النفي والسؤال بـ <span class="en">do / does</span>، والفعل يرجع أصله.', e:'She doesn\'t work on Friday. — Do you work here?'},
+        {r:'كلمات التكرار قبل الفعل وبعد <span class="en">to be</span>.', e:'I usually wake up at 7. I\'m always late.'}
+      ],
+      vocab:[['wake up','أصحى'],['start / finish','أبدأ / أخلص'],['have breakfast','أفطر'],['commute','أروح وأرجع'],['always / usually / sometimes / never','دايماً / عادةً / أحياناً / أبداً'],['in the morning / at night','الصبح / بالليل']],
+      phrases:['<span class="en">I usually wake up at 7.</span>','<span class="en">I work from 9 to 5.</span>','<span class="en">On Fridays I don\'t work.</span>'],
+      listen:{video:V.intro, steps:[
+        'مفيش فيديو مخصص للوحدة دي على القناة لسه. استعمل فيديو الدرس الأول كتدريب استماع: اسمعه وإنت بتدور على كل فعل في المضارع.',
+        'اسمع مرة، واكتب كل فعل سمعته (بالشكل اللي اتقال).',
+        'اسمع تاني بالترجمة، وقارن.',
+        'حدد الأفعال اللي جت بـ -s، وليه.'
+      ], focus:'نفس الفيديو ممكن يتفرج عليه أكتر من مرة بغرض مختلف. المرة دي غرضك الأفعال.'},
+      shadow:{video:V.intro, steps:['اختار 30 ثانية فيها كلام عن الشغل اليومي.','اقرا مع المتكلم بصوت عالي مرتين.','أعد من غير ترجمة، وسجّل نفسك.','قارن: هل بتزيد -s في الأفعال مع he/she؟']},
+      task:{title:'اكتب يومك في 8 جُمل', steps:[
+        'اكتب 8 جُمل عن يوم عادي: بتصحى إمتى، بتعمل إيه، بترجع إمتى.',
+        'علّم على كل فعل لازم ياخد -s.',
+        'سجّل اليوم بصوتك في دقيقة.',
+        'اسمع التسجيل، ولو لقيت فعل ناقصه -s، سجّل تاني.'
+      ], done:['8 جُمل، كل واحدة فيها فعل.','-s موجودة مع he/she/it.','التسجيل دقيقة على الأقل.']},
+      quiz:[
+        {t:'gap', q:'He ___ (work) in a bank.', a:['works'], why:'he → works.'},
+        {t:'gap', q:'She ___ like coffee.', a:["doesn't",'does not'], why:'النفي مع she بـ doesn\'t.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Do you work here?','Does you work here?','You work here?'], a:0, why:'مع you بنستخدم do.'},
+        {t:'mcq', q:'مكان usually الصح:', opts:['I usually wake up at 7.','I wake usually up at 7.','Usually I wake at 7 o\'clock.'], a:0, why:'قبل الفعل الأساسي.'},
+        {t:'gap', q:'They ___ (start) at 9.', a:['start'], why:'they → الفعل أصله.'},
+        {t:'mcq', q:'اختار الصح:', opts:["He doesn't work on Friday.","He doesn't works on Friday.","He not work on Friday."], a:0, why:'بعد doesn\'t الفعل أصله.'}
+      ]
+    },
+    {
+      n:4, title:'تشتري وتطلب: how much, some / any',
+      aim:'تتعامل في محل أو مطعم بجُمل قصيرة مفهومة.',
+      grammar:[
+        {r:'<span class="en">this / that</span> للمفرد، <span class="en">these / those</span> للجمع.', e:'How much is this? How much are these?'},
+        {r:'<span class="en">some</span> في الإثبات، <span class="en">any</span> في النفي والسؤال.', e:'I need some water. Do you have any tea?'},
+        {r:'<span class="en">can I…?</span> للطلب المهذب.', e:'Can I have a coffee, please?'}
+      ],
+      vocab:[['water / tea / coffee','مياه / شاي / قهوة'],['bread / rice / chicken','عيش / رز / فراخ'],['small / medium / large','صغير / وسط / كبير'],['cash / card','كاش / كارت'],['receipt','إيصال'],['expensive / cheap','غالي / رخيص']],
+      phrases:['<span class="en">Can I have a coffee, please?</span>','<span class="en">How much is it?</span>','<span class="en">Do you have any tea?</span>','<span class="en">Card, please.</span>'],
+      listen:{video:V.from, steps:[
+        'مفيش فيديو للوحدة دي لسه. استعمل فيديو «Where are you from» كتدريب: اسمع وإنت بتدور على أي سؤال.',
+        'اسمع مرة واكتب كل سؤال سمعته.',
+        'اسمع بالترجمة وقارن.',
+        'اكتب 3 أسئلة من عندك بنفس الشكل.'
+      ], focus:'هدف المرة دي: شكل السؤال، مش الكلمات.'},
+      shadow:{video:V.from, steps:['اسمع المقطع مرة.','اقرا مع المتكلم بصوت عالي.','أعد من غير ترجمة.','سجّل وقارن.']},
+      task:{title:'مثّل موقف في كافيه', steps:[
+        'اكتب حوار 6 سطور: إنت والكاشير. طلب، سعر، دفع، شكر.',
+        'اقرا الحوار بصوتين مختلفين (إنت الاتنين).',
+        'سجّله، واسمع، وصلّح أي جملة مش طبيعية.',
+        'لو عندك فرصة حقيقية، استعمل جملتين منهم فعلاً.'
+      ], done:['الحوار 6 سطور على الأقل.','فيه طلب بـ Can I… و سؤال بـ How much.','التسجيل موجود.']},
+      quiz:[
+        {t:'gap', q:'Can I ___ a coffee, please?', a:['have'], why:'Can I have… هي الصيغة الثابتة للطلب.'},
+        {t:'mcq', q:'اختار الصح:', opts:['How much is this?','How many is this?','How much this?'], a:0, why:'السعر بـ how much + is.'},
+        {t:'mcq', q:'في النفي بنستخدم:', opts:['any','some','a'], a:0, why:'any في النفي والسؤال.'},
+        {t:'gap', q:'I need ___ water. (إثبات)', a:['some'], why:'some في الإثبات.'},
+        {t:'mcq', q:'اختار الصح:', opts:['How much are these?','How much is these?','How many are this?'], a:0, why:'these جمع → are.'},
+        {t:'mcq', q:'تطلب الحساب:', opts:['Could I have the bill, please?','Give me money.','I want pay.'], a:0, why:'الصيغة المهذبة بـ Could I have.'}
+      ]
+    },
+    {
+      n:5, title:'أخطاء سريعة + اطلب توضيح',
+      aim:'تصلّح جُمل بتتقال غلط كتير، وتعرف تطلب من حد يعيد كلامه.',
+      grammar:[
+        {r:'<span class="en">speak</span> مع اللغة، <span class="en">talk</span> مع الشخص.', e:'I speak English. I talk to my manager.'},
+        {r:'<span class="en">I don\'t understand</span> / <span class="en">I didn\'t catch that</span> بدل «I not understand».', e:'Sorry, I didn\'t catch that.'},
+        {r:'الطلب المهذب: <span class="en">Can you… please?</span>', e:'Can you say that again, please?'}
+      ],
+      vocab:[['understand','أفهم'],['catch','أمسك/أسمع'],['again','تاني'],['slowly','ببطء'],['spell','يتهجّى'],['Sorry?','نعم؟ (لما متسمعش)']],
+      phrases:['<span class="en">Sorry, I didn\'t catch that.</span>','<span class="en">Can you say that again, please?</span>','<span class="en">Can you speak more slowly, please?</span>','<span class="en">How do you spell that?</span>'],
+      listen:{video:V.catchv, steps:[
+        'اتفرج على الشورت الأول، وبعده فيديو الشغل.',
+        'اكتب الجملة الغلط والجملة الصح من كل فيديو.',
+        'اسمع فيديو الشغل بالترجمة، وعلّم على كل جملة فيها طلب.',
+        'قول الجُمل الصح بصوت عالي 3 مرات.'
+      ], focus:'الشورتس قصيرة، فاستغلها في التكرار مش في الفهم.'},
+      shadow:{video:V.speak, steps:['اسمع الشورت مرتين.','كرر الجملة الصح ورا بعضها 5 مرات.','سجّل نفسك، وقارن مع الفيديو.']},
+      task:{title:'5 مواقف، 5 جُمل', steps:[
+        'اكتب 5 مواقف قصيرة: حد بيسألك سؤال بسرعة، رقم تليفون، عنوان، اسم غريب، تعليمات.',
+        'اكتب ردك المناسب لكل موقف بجملة واحدة.',
+        'سجّل الردود الخمسة بصوتك.',
+        'اسمع، وصلّح أي جملة فيها ترجمة حرفية من العربي.'
+      ], done:['5 ردود مختلفة مش نفس الجملة.','مفيش «I not understand».','التسجيل موجود.']},
+      quiz:[
+        {t:'mcq', q:'اختار الصح:', opts:['I speak English.','I talk English.','I English speak.'], a:0, why:'speak + اللغة.'},
+        {t:'mcq', q:'مسِمعتش، تقول:', opts:["Sorry, I didn't catch that.",'I not understand.','No understand.'], a:0, why:'didn\'t catch = مسِمعتش.'},
+        {t:'mcq', q:'تطلب من حد يتكلم أبطأ:', opts:['Can you speak more slowly, please?','Speak slow.','You slow.'], a:0, why:'الطلب المهذب بـ Can you… please.'},
+        {t:'gap', q:'How do you ___ your name? (تهجّي)', a:['spell'], why:'spell = يتهجّى.'},
+        {t:'mcq', q:'اختار الصح:', opts:['I talk to my manager every day.','I talk my manager every day.','I speak to my manager English.'], a:0, why:'talk to + شخص.'},
+        {t:'mcq', q:'معنى «Sorry?» في مكالمة:', opts:['ممكن تعيد؟','آسف على الغلط','معلش على الإزعاج'], a:0, why:'Sorry? بنبرة سؤال = أعيد لو سمحت.'}
+      ]
+    },
+    {
+      n:6, title:'مراجعة الكورس + مشروع التسجيل',
+      aim:'تجمع كل حاجة في تسجيل واحد، وتشوف بنفسك إيه اللي اتثبت وإيه اللي لسه ضعيف.',
+      grammar:[
+        {r:'مراجعة: to be، present simple، a/an، some/any، الأسئلة.', e:'He works in a bank. Do you have any water?'}
+      ],
+      vocab:[['مراجعة كل كلمات الوحدات الخمس','اقرا الجداول بصوت عالي']],
+      phrases:['<span class="en">Let me introduce myself.</span>','<span class="en">I work as a…</span>','<span class="en">In my free time, I…</span>'],
+      listen:{video:V.intro, steps:[
+        'اسمع فيديو الدرس الأول كامل من غير ترجمة. لو فهمت 70٪، ده مؤشر كويس.',
+        'اسمع بالترجمة، وعلّم على كل كلمة ما كنتش عارفها.',
+        'اكتب اللي فهمته في 5 جُمل من عندك.'
+      ], focus:'المراجعة بالاستماع بتقيس الفهم، مش الحفظ.'},
+      shadow:{video:V.intro, steps:['اختار دقيقة كاملة.','شادو مرة بالترجمة ومرة من غيرها.','سجّل نفسك في الآخر.']},
+      task:{title:'مشروع الكورس: تسجيل دقيقتين', steps:[
+        'سجّل دقيقتين: تعريف بنفسك + يومك + موقف شراء قصير.',
+        'اسمع التسجيل، واكتب 3 حاجات عملتها صح و3 محتاجة تحسين.',
+        'سجّل نسخة تانية، واحفظها. دي نسختك المرجعية قبل ما تبدأ A2.'
+      ], done:['دقيقتين متواصلة.','5 جُمل على الأقل present simple.','مفيش أخطاء الوحدات الخمسة الشهيرة.']},
+      quiz:[
+        {t:'gap', q:'He ___ (go) to work by bus.', a:['goes'], why:'he → goes.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Are you from Egypt?','You are from Egypt?','Do you from Egypt?'], a:0, why:'السؤال بـ be: الفعل قبل الضمير.'},
+        {t:'gap', q:'There ___ two banks in my street.', a:['are'], why:'جمع → are.'},
+        {t:'mcq', q:'اختار أداة التعريف: ___ apple', opts:['an','a','the'], a:0, why:'قبل صوت متحرك an.'},
+        {t:'mcq', q:'فين المفتاح؟ It\'s ___ the table.', opts:['on','in','at'], a:0, why:'فوق السطح on.'},
+        {t:'mcq', q:'اختار الصح:', opts:['She can swim.','She can swims.','She cans swim.'], a:0, why:'بعد can الفعل أصله.'}
+      ]
+    }
+  ],
+  exam:{
+    title:'امتحان آخر الكورس · A1',
+    intro:'15 سؤال بيغطوا الوحدات الستة. مش محتاج تحفظ، محتاج تستخدم. النجاح من 12.',
+    items:[
+      {t:'gap', q:'My brother ___ (be) a doctor.', a:['is'], why:'brother = he → is.'},
+      {t:'gap', q:'They ___ (be) from Egypt.', a:['are'], why:'they → are.'},
+      {t:'gap', q:'She ___ (work) in a hospital.', a:['works'], why:'she → works.'},
+      {t:'gap', q:'I ___ (not / like) coffee.', a:["don't like",'do not like'], why:'النفي مع I بـ don\'t + الفعل.'},
+      {t:'mcq', q:'اختار الصح:', opts:['Where does she live?','Where she lives?','Where does she lives?'], a:0, why:'does + الفعل أصله.'},
+      {t:'mcq', q:'___ there a pharmacy near here?', opts:['Is','Are','Do'], a:0, why:'مفرد → is.'},
+      {t:'mcq', q:'اختار الصح:', opts:["She's an engineer.",'She an engineer.','She are engineer.'], a:0, why:'to be + a/an.'},
+      {t:'gap', q:'I usually ___ (wake) up at 7.', a:['wake'], why:'مع I الفعل أصله.'},
+      {t:'mcq', q:'الساعة 7:45:', opts:['quarter to eight','quarter past seven','half to eight'], a:0, why:'quarter to = إلا ربع.'},
+      {t:'mcq', q:'إزاي تطلب من حد يعيد الكلام؟', opts:['Can you say that again, please?','Say again.','You repeat.'], a:0, why:'الطلب المهذب.'},
+      {t:'mcq', q:'اختار الصح:', opts:['I speak English.','I talk English.','I speak English language good.'], a:0, why:'speak + اللغة.'},
+      {t:'gap', q:'Do you have ___ tea? (سؤال)', a:['any'], why:'any في السؤال.'},
+      {t:'gap', q:'It\'s 10:15 → It\'s quarter ___ ten.', a:['past'], why:'quarter past = وربع.'},
+      {t:'mcq', q:'اختار الصح:', opts:['I have got a car.','I have got a cars.','I has got a car.'], a:0, why:'have got مع I.'},
+      {t:'mcq', q:'اختار الصح:', opts:['What\'s your job?','What your job?','How is your job name?'], a:0, why:'السؤال بفعل.'}
+    ],
+    pass:'12 من 15'
+  },
+  ready:[
+    'أقدر أعرف بنفسي في 6 جُمل من غير ورق.',
+    'أستخدم am / is / are صح من غير تفكير.',
+    'بفتكر -s مع he / she / it.',
+    'أقدر أشتري وأطلب وأسأل عن السعر.',
+    'أقدر أطلب إعادة الكلام وأقول إني مش فاهم.',
+    'بفهم فيديو A1 لما أشغله مرتين بالترجمة.',
+    'سجلت مشروع الكورس وسمعته.',
+    'جبت 12/15 في امتحان الكورس.'
+  ]
+},
+{
+  code:'A2', name:'أساسي · تتعامل وتتكلم', status:'ready',
+  goal:'كورس كامل يخليك تحكي حاجة حصلت، تخطط لحاجة جاية، تطلب بلطف، وتعترض من غير ما تزعل حد — في الشغل وفي الحياة.',
+  weeks:'10 – 14 أسبوع', hours:'4 – 6 ساعات في الأسبوع',
+  durationNote:'6 وحدات + امتحان. المدة تقدير لخطة مذاكرة، واللي بيحدد سرعتك عدد التاسكات اللي بتعملها مش عدد الدروس اللي بتقراها.',
+  must:[
+    'الماضي البسيط <span class="en">past simple</span>: منتظم بـ <span class="en">-ed</span> وغير منتظم بتحفظه.',
+    'المضارع التام <span class="en">present perfect</span> مع <span class="en">for / since / just / already / yet</span>.',
+    'المستقبل: <span class="en">will</span> للقرار، و<span class="en">going to</span> للخطة.',
+    '<span class="en">should / must / have to / could / might</span>.',
+    'المقارنة والتفضيل، والشرط الأول، و<span class="en">some / any / much / many</span>.',
+    'روابط الكلام: <span class="en">because, so, but, although, however</span>.',
+    'مواقف شغل: طلب توضيح، اعتذار عن تأخير، اختلاف رأي، إيميل قصير.',
+    'نطق: <span class="en">-tion</span> و<span class="en">-ed</span>، وإيقاع الجُمل الطويلة.'
+  ],
+  units:[
+    {
+      n:1, title:'في الاجتماع: اطلب إعادة الكلام',
+      aim:'متسكتش لما متسمعش. تسأل بأدب وتتأكد من المعنى قبل ما تتنفذ غلط.',
+      grammar:[
+        {r:'الطلب المهذب: <span class="en">Could you…?</span> أهدى من <span class="en">Can you…?</span>', e:'Could you say that again, please?'},
+        {r:'<span class="en">repeat</span> بتاخد الشيء مش الشخص.', e:'Could you repeat that? (مش repeat me)'},
+        {r:'للتأكد من المعنى: <span class="en">Just to make sure I understand…</span>', e:'Just to make sure I understand, you mean Thursday?'}
+      ],
+      vocab:[['meeting / call','اجتماع / مكالمة'],['agenda','جدول الأعمال'],['deadline','آخر ميعاد'],['to be honest','بصراحة'],['I didn\'t catch that','مسِمعتش'],['spell','يتهجّى']],
+      phrases:['<span class="en">Sorry, could you say that again?</span>','<span class="en">Could you speak a little more slowly?</span>','<span class="en">Just to make sure I understand: you mean…?</span>','<span class="en">Could you spell that for me?</span>','<span class="en">Sorry, I didn\'t catch the last part.</span>'],
+      listen:{video:V.repeat, steps:[
+        'اسمع الفيديو كامل من غير ترجمة، واكتب في سطر: إيه موضوع المكالمة؟',
+        'اسمع تاني وعلّم على كل جملة طلب فيها حد يعيد الكلام أو يتأكد من حاجة.',
+        'اسمع بالترجمة وقارن: الجُمل اللي علّمت عليها كانت فعلاً طلبات؟',
+        'خد 3 جُمل واكتبهم بالظبط زي ما اتقالوا (إملاء).',
+        'اسمع آخر مرة وإنت بتبص على اللي كتبته، وصلّح بلون تاني.'
+      ], focus:'الإملاء أصدق مقياس لاستماعك.'},
+      shadow:{video:V.repeat, steps:[
+        'اختار 30 ثانية فيها جملة طويلة.',
+        'اسمعها 3 مرات وإنت ساكت، وحدد فين المتكلم بياخد نفس.',
+        'اقرا معاه بالترجمة من غير ما توقف الفيديو.',
+        'أعد من غير ترجمة، وسجّل نفسك.',
+        'قارن: الفرق الغالب هيبقى في السرعة مش في الكلمات.'
+      ]},
+      task:{title:'اجتماع وهمي في 4 جُمل', steps:[
+        'اكتب 4 جُمل: طلب إعادة، طلب توضيح، تأكيد فهمك، طلب تهجّي اسم.',
+        'سجّلهم بصوتك كأنك في اجتماع حقيقي.',
+        'اسمع، وصلّح أي جملة فيها ترجمة حرفية.'
+      ], done:['4 جُمل مختلفة مش مكررة.','استعملت Could you… please مرة على الأقل.','مفيش repeat me.']},
+      quiz:[
+        {t:'mcq', q:'مديرك قال رقم بسرعة:', opts:['Could you say that again, please?','Repeat!','I not hear you.'], a:0, why:'الطلب المهذب.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Could you repeat that?','Could you repeat me?','Could you repeat to me that?'], a:0, why:'repeat بتاخد الشيء.'},
+        {t:'gap', q:'Just to make sure I ___ (understand), you mean Thursday?', a:['understand'], why:'بعد to make sure بنستخدم المضارع.'},
+        {t:'mcq', q:'عايز تعرف إزاي يتكتب اسم:', opts:['Could you spell that for me?','How write that?','Say the letters.'], a:0, why:'spell = يتهجّى.'},
+        {t:'mcq', q:'أهدى طلب:', opts:['Could you speak a little more slowly?','Speak slowly.','You are too fast.'], a:0, why:'a little بتخفف الطلب.'}
+      ]
+    },
+    {
+      n:2, title:'التأخير والاعتذار',
+      aim:'تقول إنك هتتأخر في رسالة قصيرة توفر عليك مشكلة أكبر.',
+      grammar:[
+        {r:'<span class="en">by</span> + الوقت = قبل أو عند، و<span class="en">in</span> + مدة = بعد كام من دلوقتي.', e:'I\'ll be there by 10:15. I\'ll be there in 10 minutes.'},
+        {r:'<span class="en">sorry for</span> + اسم، مش صفة.', e:'Sorry for the delay. (مش sorry for late)'},
+        {r:'<span class="en">I\'m running 15 minutes behind</span> = متأخر عن الجدول.', e:'I\'m running about 15 minutes behind.'}
+      ],
+      vocab:[['delay','تأخير'],['on my way','في الطريق'],['traffic','مرور'],['apologise','يعتذر'],['reschedule','يعيد الجدولة'],['keep you posted','أبلغك أول بأول']],
+      phrases:['<span class="en">Sorry for the delay — the metro is stuck.</span>','<span class="en">I\'ll be there by 10:15.</span>','<span class="en">Should I start without you, or wait?</span>','<span class="en">Can we move it to 11 instead?</span>'],
+      listen:{video:V.delay, steps:[
+        'اسمع مرة، واكتب: كام دقيقة التأخير؟ وإيه السبب؟',
+        'اسمع تاني بالترجمة، وقارن.',
+        'حدد الجملة اللي اقترح فيها حل.',
+        'اكتب رسالة تأخير من عندك في 3 سطور.'
+      ], focus:'كل رسالة تأخير كويسة فيها حل، مش اعتذار وبس.'},
+      shadow:{video:V.delay, steps:['اختار المقطع اللي فيها الاعتذار.','اقرا معاه بالترجمة مرتين.','أعد من غير ترجمة.','سجّل رسالتك أنت بنفس الإيقاع.']},
+      task:{title:'رسالة تأخير حقيقية', steps:[
+        'اكتب رسالة 3 سطور: اعتذار، سبب، وقت جديد، سؤال.',
+        'اقراها بصوت عالي، وشوف لو فيها كلمة زيادة تشيلها.',
+        'احفظها في المسودات، وجاهزة للاستخدام في أول موقف حقيقي.'
+      ], done:['فيها by + وقت.','فيها سؤال في الآخر.','مفيش sorry for late.']},
+      quiz:[
+        {t:'mcq', q:'أدق طريقة تقول «هوصل 10:15»:', opts:["I'll be there by 10:15.",'I will there 10:15.','I am arrive at 10:15.'], a:0, why:'will be there by + الوقت.'},
+        {t:'gap', q:'Sorry ___ the delay.', a:['for'], why:'sorry for + اسم.'},
+        {t:'mcq', q:'«I\'m running 15 minutes behind» معناها:', opts:['متأخر 15 دقيقة','هوصل بعد 15 دقيقة بالظبط','مستعجل'], a:0, why:'running behind = متأخر.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Sorry for the delay.','Sorry for late.','Sorry of delay.'], a:0, why:'for + اسم.'},
+        {t:'mcq', q:'عايز تأجّل الاجتماع:', opts:['Can we move it to 11 instead?','Move meeting 11.','I want later.'], a:0, why:'move it to + الوقت.'}
+      ]
+    },
+    {
+      n:3, title:'الاختلاف بأدب',
+      aim:'تقول رأيك المخالف وتفضل زميل محترم.',
+      grammar:[
+        {r:'<span class="en">agree</span> فعل مش صفة.', e:'I agree with you. (مش I am agree)'},
+        {r:'كلمات التخفيف: <span class="en">but, however, I\'m not sure, my concern is</span>.', e:'That\'s a fair point. However, we should check the cost.'},
+        {r:'الاختلاف بيسيب باب: <span class="en">Shall we take it offline?</span>', e:'Shall we take it offline and come back with numbers?'}
+      ],
+      vocab:[['point','نقطة/رأي'],['concern','قلق/اعتراض'],['option','خيار'],['timeline','الجدول الزمني'],['budget','ميزانية'],['fair','منصف']],
+      phrases:['<span class="en">I see your point, but I\'m not sure that\'s the best option.</span>','<span class="en">That\'s a fair point. However…</span>','<span class="en">I understand where you\'re coming from — my concern is the timeline.</span>','<span class="en">Shall we take it offline?</span>'],
+      listen:{video:V.disagree, steps:[
+        'اسمع مرة، واكتب: مين اختلف مع مين وليه؟',
+        'اسمع تاني وعدّ كل كلمة تخفيف سمعتها.',
+        'اسمع بالترجمة وقارن عدّك.',
+        'خد جملة واحدة وابني عليها جملة مخالفة من عندك.'
+      ], focus:'الاختلاف من غير تخفيف بيبقى هجوم، حتى لو الكلام صح.'},
+      shadow:{video:V.disagree, steps:['اختار جملة الاختلاف.','اقرا معاها 3 مرات.','أعد من غير ترجمة، وركّز على النبرة الهادية.','سجّل جملة مخالفة من عندك بنفس النبرة.']},
+      task:{title:'موقف اختلاف مسجّل', steps:[
+        'اكتب 4 جُمل: اتفاق جزئي، اختلاف، سبب، اقتراح.',
+        'سجّلهم كأنك في اجتماع.',
+        'اسمع التسجيل، ولو حسيت إن النبرة عالية أوي، سجّل تاني أهدى.'
+      ], done:['4 جُمل واضحة.','فيهم however أو my concern is.','مفيش «you are wrong».']},
+      quiz:[
+        {t:'mcq', q:'اختار الصح:', opts:['I agree with you.','I am agree with you.','I agree you.'], a:0, why:'agree فعل + with.'},
+        {t:'gap', q:'I see your ___, but I\'m not sure.', a:['point'], why:'I see your point تعبير ثابت.'},
+        {t:'mcq', q:'أهدأ جملة في اجتماع:', opts:["That's a fair point. However, we should check the cost.",'No, you are wrong.','This is a bad idea.'], a:0, why:'اتفاق جزئي + however.'},
+        {t:'mcq', q:'تقترح تكمّلوا بعد الاجتماع:', opts:['Shall we take it offline?','Stop talking.','Finish now.'], a:0, why:'take it offline = برة الاجتماع.'},
+        {t:'mcq', q:'«my concern is…» معناها:', opts:['اللي قلقان منه هو…','أنا مش فاهم','أنا موافق'], a:0, why:'concern = نقطة القلق.'}
+      ]
+    },
+    {
+      n:4, title:'إيميل الشغل',
+      aim:'تكتب رد 5 سطور فيه تأكيد وطلب وميعاد وإغلاق مهني.',
+      grammar:[
+        {r:'<span class="en">for + verb-ing</span> بعد الشكر.', e:'Thanks for sending this over.'},
+        {r:'<span class="en">by</span> + الوقت للميعاد النهائي.', e:'I\'ll get back to you by Thursday.'},
+        {r:'الوعد الضعيف مش محبوب في الشغل: <span class="en">I\'ll try to…</span> أضعف من <span class="en">I\'ll…</span>', e:'I\'ll send it today.'}
+      ],
+      vocab:[['attachment','مرفق'],['follow up','متابعة'],['get back to you','أرد عليك'],['apologies for the late reply','معلش على التأخير في الرد'],['Best regards','مع أطيب التحيات'],['confirm','يأكد']],
+      phrases:['<span class="en">Thanks for sending this over.</span>','<span class="en">I\'ll review the file today and send my comments by tomorrow morning.</span>','<span class="en">Just one question: should I share it with the client now?</span>','<span class="en">Let me know if that works for you.</span>'],
+      listen:{video:V.email, steps:[
+        'اسمع مرة، واكتب: إيه المطلوب في الإيميل؟',
+        'اسمع تاني وعلّم على كل جملة مهذبة.',
+        'اسمع بالترجمة، وقارن.',
+        'اكتب رد 5 سطور على نفس الموقف.'
+      ], focus:'الرد القصير الواضح أحسن من الطويل المبهم.'},
+      shadow:{video:V.email, steps:['اختار 30 ثانية من نص الإيميل.','اقرا معاه مرتين.','أعد من غير ترجمة، وسجّل ردك أنت بنفس النبرة.']},
+      task:{title:'اكتب إيميل شغل كامل', steps:[
+        'اكتب إيميل 5 أسطر لزميل: تأكيد استلام، سؤال واحد، ميعاد رد، إغلاق.',
+        'اقرا الإيميل بصوت عالي، وشيل أي كلمة مش محتاجة.',
+        'قارن نسختك بالجُمل الجاهزة فوق، وخد اللي أحسن.'
+      ], done:['5 أسطر أو أقل.','فيه سؤال واحد واضح.','فيه ميعاد بـ by.','الإغلاق Best regards.']},
+      quiz:[
+        {t:'mcq', q:'إغلاق مناسب لإيميل شغل:', opts:['Best regards,','Bye bye,','See you bro,'], a:0, why:'Best regards مهني ومحايد.'},
+        {t:'gap', q:'I\'ll get back to you ___ Thursday.', a:['by'], why:'by + الوقت النهائي.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Thanks for sending this over.','Thanks for send this over.','Thanks to send this.'], a:0, why:'for + verb-ing.'},
+        {t:'mcq', q:'أدق وعد:', opts:["I'll send it by 5 pm today.",'I will try to send it maybe.','I send it soon.'], a:0, why:'ميعاد محدد أفضل من وعد غامض.'},
+        {t:'mcq', q:'معلش على التأخير في الرد:', opts:['Apologies for the late reply.','Sorry for late answer.','Sorry I am late reply.'], a:0, why:'صيغة ثابتة مهنية.'}
+      ]
+    },
+    {
+      n:5, title:'النطق: tion ونهايات -ed',
+      aim:'تنطق كلمات الشغل بوضوح، وتعرف إمتى تنطق -ed تاء أو دال أو إد.',
+      grammar:[
+        {r:'<span class="en">-tion</span> بتتنطق <span class="en">/ʃən/</span> دايماً، والنبرة قبلها بمقطع.', e:'information → inforMAtion'},
+        {r:'<span class="en">-ed</span>: بعد <span class="en">t/d</span> بتتنطق <span class="en">/ɪd/</span>، وبعد الأصوات الخفيفة <span class="en">/t/</span>، وغيرها <span class="en">/d/</span>.', e:'wanted /ɪd/ — worked /t/ — played /d/'}
+      ],
+      vocab:[['station / nation / information','محطة / أمة / معلومة'],['presentation / solution','عرض / حل'],['wanted / worked / played','أراد / اشتغل / لعب']],
+      phrases:['<span class="en">Let me share the information.</span>','<span class="en">We worked on a solution.</span>','<span class="en">I wanted to ask a question.</span>'],
+      listen:{video:V.tion, steps:[
+        'اسمع مرة، واكتب كل كلمة فيها tion.',
+        'اسمع تاني وحدد فين النبرة في كل كلمة.',
+        'اسمع بالترجمة، وقارن.',
+        'قول الكلمات الستة بصوت عالي مرة واحدة.'
+      ], focus:'لو النبرة غلط، الكلمة بتفهمش حتى لو الحروف صح.'},
+      shadow:{video:V.tion, steps:['اختار 20 ثانية.','اقرا معاه مرتين.','أعد من غير ترجمة.','سجّل الكلمات الستة.']},
+      task:{title:'تسجيل نطق 10 كلمات', steps:[
+        'اكتب 10 كلمات من شغلك فيها tion أو -ed.',
+        'سجّل نفسك بتقولهم، وبعدين قولهم في جملة.',
+        'اسمع، ولو النبرة غلط، أعد.'
+      ], done:['10 كلمات.','كل كلمة في جملة.','النبرة قبل tion صح.']},
+      quiz:[
+        {t:'mcq', q:'نطق -tion:', opts:['/ʃən/ زي «شن»','/tiɒn/','/tɪn/'], a:0, why:'-tion دايماً /ʃən/.'},
+        {t:'mcq', q:'النبرة في information:', opts:['inforMAtion','INformation','informaTION'], a:0, why:'قبل tion بمقطع.'},
+        {t:'mcq', q:'نهاية -ed في wanted:', opts:['/ɪd/','/t/','/d/'], a:0, why:'بعد t بنطق /ɪd/.'},
+        {t:'mcq', q:'نهاية -ed في worked:', opts:['/t/','/d/','/ɪd/'], a:0, why:'بعد صوت خفيف → /t/.'},
+        {t:'mcq', q:'نهاية -ed في played:', opts:['/d/','/t/','/ɪd/'], a:0, why:'بعد صوت مجهور → /d/.'}
+      ]
+    },
+    {
+      n:6, title:'احكي حدوتة: الماضي والمضارع التام',
+      aim:'تحكي حاجة حصلت بترتيب، وتقول النتيجة اللي لسه موجودة دلوقتي.',
+      grammar:[
+        {r:'الماضي البسيط للأحداث المكتملة، وترتيبه بالكلمات: <span class="en">first, then, after that, finally</span>.', e:'I arrived at 9, then I called the client.'},
+        {r:'المضارع التام للنتيجة اللي لسه موجودة، أو الخبرة.', e:'I\'ve worked here for two years. I\'ve never been to London.'},
+        {r:'<span class="en">for</span> + مدة، و<span class="en">since</span> + نقطة بداية.', e:'for two years / since 2020'},
+        {r:'<span class="en">since/for</span> بتيجي مع المضارع التام، مش مع المضارع البسيط.', e:'I\'ve worked here since 2020. (مش I work here since)'}
+      ],
+      vocab:[['first / then / after that / finally','أول / بعدين / بعد كده / أخيراً'],['while','في الوقت اللي'],['experience','خبرة'],['so far','لحد دلوقتي'],['already / yet','بالفعل / لسه']],
+      phrases:['<span class="en">Last week I had a problem with a client.</span>','<span class="en">I\'ve worked on this project since March.</span>','<span class="en">I\'ve just sent the file.</span>','<span class="en">I haven\'t finished it yet.</span>'],
+      listen:{video:null, steps:[
+        'مفيش فيديو مخصص للوحدة دي لسه. استعمل فيديو «الاختلاف بأدب»: اسمع وإنت بتدور على كل فعل في الماضي.',
+        'اسمع مرة، واكتب 3 أفعال ماضي سمعتها.',
+        'اسمع بالترجمة، وقارن.',
+        'احكِ نفس الموقف بكلماتك في 4 جُمل.'
+      ], focus:'الغرض من الاستماع هنا الأفعال، مش الفهم الكامل.'},
+      shadow:{video:V.disagree, steps:['اختار 30 ثانية.','اقرا معاه مرتين.','أعد من غير ترجمة.','سجّل حدوتتك أنت في 4 جُمل.']},
+      task:{title:'حدوتة أسبوعك', steps:[
+        'اكتب 6 جُمل: 4 ماضي بسيط بترتيب الأحداث، وجملتين present perfect عن نتيجة لسه موجودة.',
+        'سجّلهم في دقيقة ونص.',
+        'اسمع، وعلّم على كل فعل غلط، وسجّل تاني.'
+      ], done:['4 أفعال ماضي بترتيب.','جملتين present perfect.','استعملت for أو since مرة صح.']},
+      quiz:[
+        {t:'gap', q:'They ___ (arrive) two hours ago.', a:['arrived'], why:'ago → past simple.'},
+        {t:'gap', q:'She ___ (live) here since 2020.', a:['has lived',"'s lived"], why:'since → present perfect.'},
+        {t:'mcq', q:'اختار الصح:', opts:["I've never been to London.",'I never been to London.','I never was in London.'], a:0, why:'have + been.'},
+        {t:'mcq', q:'اختار الصح:', opts:["I've worked here for two years.",'I am working here since two years.','I work here since two years.'], a:0, why:'for + مدة مع present perfect.'},
+        {t:'mcq', q:'اختار الصح:', opts:["He didn't go to the meeting.","He didn't went to the meeting.",'He not went to the meeting.'], a:0, why:'بعد didn\'t الفعل أصله.'},
+        {t:'gap', q:'I\'ve ___ sent the file. (بالفعل)', a:['just'], why:'just بين have والفعل.'}
+      ]
+    }
+  ],
+  exam:{
+    title:'امتحان آخر الكورس · A2',
+    intro:'15 سؤال على الوحدات الستة. النجاح من 12.',
+    items:[
+      {t:'mcq', q:'اختار الصح:', opts:['Could you repeat that?','Could you repeat me?','Could you repeat to me?'], a:0, why:'repeat + الشيء.'},
+      {t:'mcq', q:'اختار الصح:', opts:['Sorry for the delay.','Sorry for late.','Sorry to delay.'], a:0, why:'for + اسم.'},
+      {t:'gap', q:'I\'ll be there ___ 10:15. (قبل أو عند)', a:['by'], why:'by + الوقت.'},
+      {t:'mcq', q:'اختار الصح:', opts:['I agree with you.','I am agree with you.','I agree you.'], a:0, why:'agree فعل.'},
+      {t:'mcq', q:'أدق وعد في إيميل:', opts:["I'll send it by 5 pm today.",'I will try maybe.','I send soon.'], a:0, why:'ميعاد محدد.'},
+      {t:'gap', q:'He ___ (work) here since 2019.', a:['has worked',"'s worked"], why:'since → present perfect.'},
+      {t:'gap', q:'We ___ (see) that film last night.', a:['saw'], why:'last night → past simple.'},
+      {t:'mcq', q:'اختار الصح:', opts:["I've just finished it.","I just finished already.",'I have just finish it.'], a:0, why:'just + p.p.'},
+      {t:'mcq', q:'اختار الصح:', opts:['You should see a doctor.','You should to see a doctor.','You should seeing a doctor.'], a:0, why:'بعد should الفعل أصله.'},
+      {t:'mcq', q:'النبرة في presentation:', opts:['prezenTAtion','PREsentation','presentaTION'], a:0, why:'النبرة قبل tion.'},
+      {t:'mcq', q:'نهاية -ed في needed:', opts:['/ɪd/','/t/','/d/'], a:0, why:'بعد d → /ɪd/.'},
+      {t:'gap', q:'If it ___ (rain), we\'ll stay home.', a:['rains'], why:'الشرط الأول.'},
+      {t:'mcq', q:'اختار الصح:', opts:['I have a meeting at 10.','I have a meet at 10.','I have meeting at 10.'], a:0, why:'الاسم meeting.'},
+      {t:'mcq', q:'اختار الصح:', opts:['This report is better than the last one.','This report is more better.','This report is gooder.'], a:0, why:'better هي المقارنة.'},
+      {t:'mcq', q:'اختار الصح:', opts:['I have some information for you.','I have some informations for you.','I have a informations.'], a:0, why:'information غير معدودة.'}
+    ],
+    pass:'12 من 15'
+  },
+  ready:[
+    'أحكي حاجة حصلت في 6 جُمل ماضي من غير تلخبط.',
+    'بستخدم present perfect مع since/for صح.',
+    'أطلب إعادة الكلام وأتأكد من المعنى في اجتماع.',
+    'أكتب إيميل شغل 5 أسطر فيه طلب وميعاد.',
+    'أختلف في الرأي من غير ما أزعل حد.',
+    'بنطق tion و-ed صح.',
+    'جبت 12/15 في امتحان الكورس.',
+    'خلّصت تاسكات الوحدات الستة وسمعت تسجيلاتي.'
+  ]
+},
+{
+  code:'B1', name:'متوسط · تتصرف في الحياة', status:'pending',
+  goal:'تتكلم بطلاقة معقولة في موضوعات مألوفة، وتفهم نص طويل، وتعبّر عن رأيك بسبب.',
+  weeks:'لسه بيتحدد', hours:'لسه بيتحدد',
+  durationNote:'الكورس ده لسه بيتجهز. الهيكل تحت هو الوحدات المخططة، ومفيش محتوى محشو مكانه.',
+  must:['أزمنة أكتر: past perfect، used to، المستقبل المستمر.','الشرط الثاني والثالث، والـ passive.','الـ relative clauses والـ reported speech.','مواضيع: شغل، سفر، صحة، تعليم، بيئة.'],
+  units:[
+    {n:1, title:'الشغل والمقابلات', pending:true},
+    {n:2, title:'السفر والمشاكل', pending:true},
+    {n:3, title:'الصحة ونمط الحياة', pending:true},
+    {n:4, title:'الرأي والحجة', pending:true},
+    {n:5, title:'القراءة الطويلة والكتابة', pending:true},
+    {n:6, title:'مراجعة وامتحان', pending:true}
+  ],
+  exam:{title:'امتحان آخر الكورس · B1', pending:true}
+},
+{
+  code:'B2', name:'متقدم · تشتغل بالإنجليزي', status:'pending',
+  goal:'تشتغل وتدرس بالإنجليزي: تفهم نص معقد، وتكتب منظم، وتتناقش بثقة.',
+  weeks:'لسه بيتحدد', hours:'لسه بيتحدد',
+  durationNote:'لسه بيتجهز. الهيكل تحت هو الوحدات المخططة.',
+  must:['الـ conditionals كلها، والـ modals للاحتمال.','الـ linking words المتقدمة والـ cohesion.','كتابة: تقرير، مراجعة، إيميل رسمي.','استماع لمتحدثين بسرعة طبيعية وأكسانت مختلفة.'],
+  units:[
+    {n:1, title:'العروض والاجتماعات', pending:true},
+    {n:2, title:'التفاوض والإقناع', pending:true},
+    {n:3, title:'الكتابة المهنية', pending:true},
+    {n:4, title:'الأخبار والتحليل', pending:true},
+    {n:5, title:'المناقشة والحجة المعقدة', pending:true},
+    {n:6, title:'مراجعة وامتحان', pending:true}
+  ],
+  exam:{title:'امتحان آخر الكورس · B2', pending:true}
+},
+{
+  code:'C1', name:'متقن · طلاقة ودقة', status:'pending',
+  goal:'تستخدم الإنجليزي بمرونة في الشغل والدراسة، وتفهم النبرة والفكاهة والمقصود بين السطور.',
+  weeks:'لسه بيتحدد', hours:'لسه بيتحدد',
+  durationNote:'لسه بيتجهز. الهيكل تحت هو الوحدات المخططة.',
+  must:['التعبيرات الاصطلاحية والـ collocations الدقيقة.','الفروق الدقيقة في النبرة والأسلوب.','كتابة تحليلية طويلة وتحرير.','استماع لمحتوى أصلي غير مبسط.'],
+  units:[
+    {n:1, title:'النبرة والأسلوب', pending:true},
+    {n:2, title:'الكتابة التحليلية', pending:true},
+    {n:3, title:'النقاش المتقدم والإقناع', pending:true},
+    {n:4, title:'الاستماع لمحتوى أصلي', pending:true},
+    {n:5, title:'التعبيرات الاصطلاحية في السياق', pending:true},
+    {n:6, title:'مراجعة وامتحان', pending:true}
+  ],
+  exam:{title:'امتحان آخر الكورس · C1', pending:true}
+}
+];
+
+/* ============ TRACK 2: BUSINESS ENGLISH ============ */
+const BUSINESS = {
+  code:'BUS', name:'Business English · كورس منفصل', status:'partial',
+  goal:'كورس منهجي للإنجليزي في الشغل: اجتماعات، إيميلات، عروض، مقابلات، تفاوض. وحدات مرتّبة بشرح واستماع وشادوينج وتاسك واختبار.',
+  weeks:'حسب المستوى اللي بتبدأ منه', hours:'3 – 4 ساعات في الأسبوع',
+  durationNote:'الوحدتين الأولى والتانية جاهزتين بالكامل. التلاتة الباقيين هيكلهم موجود ومكتوب إنهم لسه بيتجهزوا.',
+  must:[
+    'تفتح اجتماع وتقفل، وتطلب توضيح، وتختلف بأدب.',
+    'تكتب إيميل قصير فيه طلب وميعاد وإغلاق مهني.',
+    'تقول إن فيه تأخير أو مشكلة من غير ما تكبر الموضوع.',
+    'تعرض شغلك في 3 دقايق بوضوح.',
+    'تجاوب في مقابلة شغل بجُمل قصيرة ومحددة.',
+    'تتفاوض على ميعاد أو سعر أو نطاق شغل.'
+  ],
+  units:[
+    {
+      n:1, title:'الاجتماعات: اطلب، اتأكد، اختلف',
+      aim:'تشارك في اجتماع إنجليزي من غير ما تسكت أو تفهم غلط.',
+      grammar:[
+        {r:'الطلب المهذب: <span class="en">Could you…?</span>', e:'Could you say that again, please?'},
+        {r:'الاختلاف بالتخفيف: <span class="en">however / I\'m not sure / my concern is</span>.', e:'That\'s a fair point. However, the timeline is tight.'},
+        {r:'اقتراح خطوة: <span class="en">Shall we…?</span> / <span class="en">Why don\'t we…?</span>', e:'Shall we take it offline?'}
+      ],
+      vocab:[['agenda','جدول الأعمال'],['action item','مهمة تنفيذية'],['follow up','متابعة'],['concern','اعتراض/قلق'],['take it offline','نكمّل بعد الاجتماع'],['wrap up','نقفل الاجتماع']],
+      phrases:['<span class="en">Sorry, could you say that again?</span>','<span class="en">Just to make sure I understand…</span>','<span class="en">That\'s a fair point. However…</span>','<span class="en">Shall we take it offline?</span>'],
+      listen:{video:V.repeat, steps:['اسمع الفيديو كامل مرة من غير ترجمة.','علّم على كل طلب توضيح سمعته.','اكتب 3 جُمل إملاء من الفيديو.','اسمع بالترجمة وصلّح.']},
+      shadow:{video:V.disagree, steps:['اختار جملة الاختلاف.','اقرا معاها 3 مرات.','أعد من غير ترجمة.','سجّل جملة مخالفة من عندك.']},
+      task:{title:'اجتماع 4 دقايق مسجّل', steps:['اكتب أجندة 3 نقاط.','سجّل نفسك بتفتح الاجتماع وتطلب توضيح وتختلف بأدب.','اسمع، وصلّح النبرة لو عالية.']},
+      quiz:[
+        {t:'mcq', q:'أهدى طلب توضيح:', opts:['Could you say that again, please?','Repeat.','What?'], a:0, why:'الصيغة المهنية.'},
+        {t:'mcq', q:'اختار الصح:', opts:['I agree with you.','I am agree with you.','I agree you.'], a:0, why:'agree فعل + with.'},
+        {t:'mcq', q:'تقترح تكمّلوا بعد الاجتماع:', opts:['Shall we take it offline?','Stop now.','Finish.'], a:0, why:'take it offline.'},
+        {t:'gap', q:'Just to make sure I ___, you mean Thursday?', a:['understand'], why:'مضارع بعد to make sure.'},
+        {t:'mcq', q:'معنى action item:', opts:['مهمة محددة هتتنفذ','بند في الأجندة','اجتماع تاني'], a:0, why:'action item = مهمة.'}
+      ]
+    },
+    {
+      n:2, title:'الإيميلات: رد قصير ومهني',
+      aim:'تكتب إيميل 5 أسطر يوصل المطلوب من غير لبس.',
+      grammar:[
+        {r:'<span class="en">Thanks for + verb-ing</span>.', e:'Thanks for sending this over.'},
+        {r:'ميعاد نهائي بـ <span class="en">by</span>.', e:'I\'ll get back to you by Thursday.'},
+        {r:'<span class="en">Sorry for</span> + اسم، مش صفة.', e:'Sorry for the delay.'}
+      ],
+      vocab:[['attachment','مرفق'],['loop in','يضيف حد في المحادثة'],['get back to you','أرد عليك'],['confirm','يأكد'],['reschedule','يعيد الجدولة'],['Best regards','تحياتي']],
+      phrases:['<span class="en">Thanks for sending this over.</span>','<span class="en">Just one question: …?</span>','<span class="en">Let me know if that works for you.</span>','<span class="en">Apologies for the late reply.</span>'],
+      listen:{video:V.email, steps:['اسمع مرة، واكتب المطلوب.','علّم على كل جملة مهذبة.','اكتب رد 5 سطور.']},
+      shadow:{video:V.delay, steps:['اختار جملة الاعتذار.','اقرا معاها مرتين.','سجّل رسالة تأخير من عندك.']},
+      task:{title:'إيميل + رسالة تأخير', steps:['اكتب إيميل 5 أسطر.','اكتب رسالة تأخير 3 سطور.','اقرا الاتنين بصوت عالي وشيل أي كلمة زيادة.']},
+      quiz:[
+        {t:'mcq', q:'إغلاق مهني:', opts:['Best regards,','Bye,','Thanks bro,'], a:0, why:'Best regards.'},
+        {t:'gap', q:'I\'ll send it ___ Thursday.', a:['by'], why:'by + الميعاد النهائي.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Sorry for the delay.','Sorry for late.','Sorry of delay.'], a:0, why:'for + اسم.'},
+        {t:'mcq', q:'اختار الصح:', opts:['Thanks for sending this over.','Thanks for send this.','Thanks to send this.'], a:0, why:'for + verb-ing.'},
+        {t:'mcq', q:'معنى loop in:', opts:['تضيف حد في المحادثة','تلغي الإيميل','ترسل مرفق'], a:0, why:'loop in = تضيف حد.'}
+      ]
+    },
+    {n:3, title:'العروض: اعرض شغلك في 3 دقايق', pending:true},
+    {n:4, title:'المقابلات: جاوب بجُمل محددة', pending:true},
+    {n:5, title:'التفاوض: ميعاد، سعر، نطاق شغل', pending:true}
+  ],
+  exam:{title:'امتحان آخر كورس Business English', pending:true},
+  ready:['أقدر أشارك في اجتماع إنجليزي من غير ما أسكت.','أكتب إيميل 5 أسطر فيه طلب وميعاد.','أقول إن فيه تأخير في رسالة قصيرة فيها حل.']
+};
+
+/* pronunciation focus per unit (problem sounds for Arabic speakers) */
+const PRON = {
+  A1:[
+    '<span class="en">/θ/</span> في <span class="en">think, three, thanks</span> — اللسان بين السنان مش «ت» أو «س».',
+    '<span class="en">/ð/</span> في <span class="en">this, that, they</span> — صوت مجهور، مش «د».',
+    '<span class="en">/v/</span> ضد <span class="en">/f/</span>: <span class="en">very / ferry</span> — الشفة على السنان.',
+    '<span class="en">/p/</span> ضد <span class="en">/b/</span>: <span class="en">pen / Ben, cap / cab</span> — p بنفخة هوا.',
+    'الحرف الساكن في آخر الكلمة: <span class="en">worked, asked, stopped</span> — متضيفش حركة بعدها.',
+    'النبرة في الكلمة: <span class="en">THIRteen / THIRty</span> — مش كل المقاطع بنفس القوة.'
+  ],
+  A2:[
+    '<span class="en">/θ/</span> في وسط الكلام: <span class="en">something, nothing, method</span>.',
+    '<span class="en">/v/</span> في نهاية الكلمة: <span class="en">five, leave, arrive</span> — مش «ف».',
+    '<span class="en">-ed</span>: <span class="en">worked /t/ — played /d/ — wanted /ɪd/</span>.',
+    '<span class="en">-s</span>: <span class="en">books /s/ — bags /z/ — watches /ɪz/</span>.',
+    'الـ stress في الكلمات الطويلة: <span class="en">inforMAtion, prezenTAtion</span>.',
+    'الحروف الساكنة المتجمعة: <span class="en">asked, texts, months</span> — متكسرش بينهم.'
+  ]
+};
+
+/* placement test */
+const PLACEMENT = [
+  {lvl:'A1', t:'mcq', q:'I ___ from Egypt.', opts:['am','is','are'], a:0, why:'مع I بنستخدم am.'},
+  {lvl:'A1', t:'mcq', q:'She ___ in a bank.', opts:['works','work','working'], a:0, why:'she → works.'},
+  {lvl:'A1', t:'mcq', q:'___ you have any water?', opts:['Do','Does','Are'], a:0, why:'مع you بنستخدم do.'},
+  {lvl:'A1', t:'mcq', q:'It\'s 7:30.', opts:['half past seven','half to seven','quarter past seven'], a:0, why:'half past = والنص.'},
+  {lvl:'A2', t:'mcq', q:'I ___ him yesterday.', opts:['saw','have seen','see'], a:0, why:'yesterday → past simple.'},
+  {lvl:'A2', t:'mcq', q:'She ___ here since 2020.', opts:['has worked','works','is working'], a:0, why:'since → present perfect.'},
+  {lvl:'A2', t:'mcq', q:'اختار الصح:', opts:['Sorry for the delay.','Sorry for late.','Sorry of delay.'], a:0, why:'for + اسم.'},
+  {lvl:'A2', t:'mcq', q:'If it rains, we ___ at home.', opts:['will stay','stayed','would stay'], a:0, why:'الشرط الأول: will في الجواب.'},
+  {lvl:'B1', t:'mcq', q:'When I arrived, the meeting ___.', opts:['had already started','already started','has already started'], a:0, why:'past perfect لحدث قبل حدث ماضي.'},
+  {lvl:'B1', t:'mcq', q:'The report ___ by the manager yesterday.', opts:['was written','wrote','is written'], a:0, why:'passive ماضي: was + p.p.'},
+  {lvl:'B1', t:'mcq', q:'I used to ___ football every week.', opts:['play','playing','played'], a:0, why:'used to + الفعل الأصلي.'},
+  {lvl:'B1', t:'mcq', q:'He asked me where I ___.', opts:['lived','do live','am living'], a:0, why:'reported speech: الماضي بيرجع خطوة.'},
+  {lvl:'B2', t:'mcq', q:'Had I known, I ___ differently.', opts:['would have acted','would act','had acted'], a:0, why:'الشرط الثالث: would have + p.p.'},
+  {lvl:'B2', t:'mcq', q:'The proposal ___ before the deadline, otherwise we lose the client.', opts:['must be submitted','must submit','must submitted'], a:0, why:'passive بعد must.'},
+  {lvl:'B2', t:'mcq', q:'اختار الأدق:', opts:['The figures suggest a slight decline.','The figures say a small down.','The figures are going down small.'], a:0, why:'صياغة تقرير مهني.'},
+  {lvl:'B2', t:'mcq', q:'Not only ___ late, but he also forgot the file.', opts:['was he','he was','he is'], a:0, why:'بعد Not only بيحصل inversion.'},
+  {lvl:'C1', t:'mcq', q:'The decision was ___ controversial.', opts:['somewhat','some','a bit of'], a:0, why:'somewhat = إلى حد ما.'},
+  {lvl:'C1', t:'mcq', q:'He ___ the point that costs were rising.', opts:['made','did','took'], a:0, why:'make a point collocation.'},
+  {lvl:'C1', t:'mcq', q:'اختار الأسلوب الأنسب في تقرير رسمي:', opts:['The data indicate a modest improvement.','The data shows things got better.','Data says better now.'], a:0, why:'أسلوب رسمي دقيق.'},
+  {lvl:'C1', t:'mcq', q:'Were it not for the delay, we ___ by now.', opts:['would have finished','will finish','finished'], a:0, why:'inverted conditional + would have.'}
+];
+
+</script>
+<script>/* ================= Nour — app engine ================= */
+const LS={
+  get(k,d){ try{ const v=localStorage.getItem('nour:'+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('nour:'+k, JSON.stringify(v)); }catch(e){} }
+};
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const todayKey=()=>new Date().toISOString().slice(0,10);
+const dayNum=()=>Math.floor(Date.now()/864e5);
+
+/* ---------- state ---------- */
+const S={
+  name: LS.get('name',''),
+  level: LS.get('level','A1'),
+  lastUnit: LS.get('lastUnit',null),
+  streak: LS.get('streak',0),
+  lastVisit: LS.get('lastVisit',0),
+  sound: LS.get('sound',true),
+  done: LS.get('done',{}),
+  words: LS.get('words',{}),
+  mistakes: LS.get('mistakes',[]),
+  said: LS.get('said',{}),
+  gender: LS.get('gender','')
+};
+function save(){ ['name','level','lastUnit','streak','lastVisit','sound','done','words','mistakes','said','gender'].forEach(k=>LS.set(k,S[k])); }
+
+/* ---------- voice ---------- */
+let VOICES=[];
+function loadVoices(){ VOICES=window.speechSynthesis?speechSynthesis.getVoices():[]; }
+if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+function pickVoice(lang){
+  if(!VOICES.length) loadVoices();
+  const norm=lang.slice(0,2).toLowerCase();
+  return VOICES.find(v=>v.lang&&v.lang.toLowerCase().startsWith(lang.toLowerCase()))
+      || VOICES.find(v=>v.lang&&v.lang.toLowerCase().startsWith(norm))
+      || VOICES.find(v=>/ar/i.test(v.lang||'')) || VOICES[0] || null;
+}
+/* ---- audio: real recordings when present, browser TTS as fallback ---- */
+const AUDIO_BASE='audio/';
+const AUDIO_MISSING={};
+let CUR_AUDIO=null;
+function vhash(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return (h>>>0).toString(16).padStart(8,'0'); }
+function cleanLine(text){
+  return String(text).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();
+}
+function voiceId(text){
+  const t=cleanLine(text);
+  const lang=/[\u0600-\u06FF]/.test(t)?'ar':'en';
+  return lang+'-'+vhash(lang+'|'+t);
+}
+function stopAudio(){ if(CUR_AUDIO){ try{ CUR_AUDIO.pause(); CUR_AUDIO.currentTime=0; }catch(e){} CUR_AUDIO=null; } }
+function playLine(text, onFail){
+  const id=voiceId(text);
+  if(AUDIO_MISSING[id]){ onFail(); return; }
+  try{
+    stopAudio();
+    const a=new Audio(AUDIO_BASE+id+'.ogg');
+    CUR_AUDIO=a;
+    let failed=false;
+    const fail=()=>{ if(failed) return; failed=true; AUDIO_MISSING[id]=1; onFail(); };
+    a.onerror=fail;
+    const p=a.play();
+    if(p&&p.catch) p.catch(function(err){
+      /* autoplay block is not a missing file: keep the recording, fall back this time only */
+      if(err && err.name==='NotAllowedError'){ onFail(); } else { fail(); }
+    });
+  }catch(e){ onFail(); }
+}
+function speak(text, lang){
+  if(!S.sound || !text) return;
+  playLine(text, function(){ browserSay(text); });
+}
+function browserSay(text){
+  if(!S.sound || !window.speechSynthesis || !text) return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g,''));
+    const isAr=/[\u0600-\u06FF]/.test(text);
+    u.lang=isAr?'ar-EG':'en-US';
+    const v=pickVoice(u.lang); if(v) u.voice=v;
+    const c=coach();
+    u.rate=isAr?c.rate:c.rate*0.96; u.pitch=c.pitch;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- personality ---------- */
+const COACH={
+  f:{name:'نور', pitch:1.18, rate:0.98},
+  m:{name:'وليد', pitch:0.82, rate:0.92}
+};
+function coach(){ return S.gender==='m'?COACH.m:COACH.f; }
+const LINES={
+  greetNew:[
+    'أهلاً بيك. أنا هكون معاك من أول كلمة لحد ما تتكلم بثقة.',
+    'أهلاً. خلينا نبدأ من مكانك إنت، مش من كتاب.',
+    'نورت. كل حاجة هنا هنتعملها سوا، خطوة خطوة.'
+  ],
+  greetBack:[
+    'أهلاً تاني. كنا وقفنا عند {where}، تحب نكمل؟',
+    'رجعت، حلو. آخر حاجة كانت {where}. نكمل منها؟',
+    'أهلاً. فاضل من المسار {where} — نبدأ بيها؟'
+  ],
+  greetAway:[
+    'فاتك {days} أيام. متزعلش، مش هنبدأ من الأول — نرجع لـ{where} ونكمّل.',
+    'غبت {days} أيام، وده طبيعي. أنا فاكر مكانك: {where}.',
+    'بقالك {days} أيام. تعال نرجع بالراحة من {where}.'
+  ],
+  encourage:[
+    'حلو! الجملة دي طلعت طبيعية.',
+    'أيوه كده. لاحظت إنك مبطّلتش تفكر بالعربي؟',
+    'ده بالظبط اللي محتاجينه.',
+    'ماشي صح. عندك صوت واضح، محتاج بس سرعة.'
+  ],
+  nudge:[
+    'قرّب الميكروفون وقولها تاني، مش مهم تغلط.',
+    'لو صعب، اكتبها الأول وبعدين قولها.',
+    'جرّب جملة أقصر. الأقصر أسهل في النطق.'
+  ],
+  bye:[
+    'قوم ارتاح، وأنا هستناك. سلام.',
+    'شغل حلو النهاردة. سلام يا {name}.',
+    'خلصنا. متنساش ترجع بكرة، حتى 10 دقايق بتفرق.'
+  ]
+};
+const TOPICS=[
+  {t:'Planes', ar:'الطيران والمطار', line:'Today we talk about planes and travel. Do you like flying?'},
+  {t:'Your hometown', ar:'بلدك', line:'Let us talk about your hometown. What do you like about it?'},
+  {t:'A normal day', ar:'يوم عادي', line:'Tell me about a normal day in your life.'},
+  {t:'Food', ar:'الأكل', line:'What is your favourite food, and why?'},
+  {t:'Work', ar:'الشغل', line:'What do you do, and what is the hardest part of it?'},
+  {t:'At the doctor', ar:'عند الدكتور', line:'Let us talk about health. How do you feel today?'},
+  {t:'Shopping', ar:'الشرا', line:'Let us talk about shopping. How often do you buy new things?'},
+  {t:'Travel plans', ar:'خطط السفر', line:'Tell me about your travel plans. Where do you want to go?'},
+  {t:'A job interview', ar:'مقابلة شغل', line:'Let us practise a job interview. Tell me about yourself.'},
+  {t:'Phone calls', ar:'مكالمات', line:'Let us practise a phone call in English.'},
+  {t:'Complaining politely', ar:'شكوى بذوق', line:'Something went wrong with an order. How do you say it politely?'}
+];
+const topicOfDay=()=>TOPICS[dayNum()%TOPICS.length];
+
+/* ---------- lesson helpers ---------- */
+const ALL_LEVELS=()=>GENERAL.concat([BUSINESS]);
+function levelByCode(c){ return ALL_LEVELS().find(l=>l.code===c)||GENERAL[0]; }
+function nextUnit(){
+  for(const lv of ALL_LEVELS()){
+    for(const u of (lv.units||[])){
+      if(u.pending) continue;
+      if(!S.done[lv.code+'-u'+u.n]) return {level:lv, unit:u};
+    }
+  }
+  return null;
+}
+function levelProgress(lv){
+  const us=(lv.units||[]).filter(u=>!u.pending);
+  const done=us.filter(u=>S.done[lv.code+'-u'+u.n]).length;
+  return {done, total:us.length, pct: us.length?Math.round(done/us.length*100):0};
+}
+function wherePhrase(){
+  const n=nextUnit();
+  if(!n) return 'آخر وحدة في المسار';
+  return 'الوحدة '+n.unit.n+' في '+n.level.code;
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg){
+  let t=$('#toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; t.className='toast'; document.body.appendChild(t); }
+  t.innerHTML=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3800);
+}
+
+/* ---------- router ---------- */
+const SCREENS=['home','talk','speak','lessons','words','write','exams','me'];
+function go(id){
+  releaseMics();
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  const t=$('#sc-'+id); if(t) t.classList.add('active');
+  $$('.nav button').forEach(b=>b.classList.toggle('active', b.dataset.go===id));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(id==='talk') renderTalk();
+  if(id==='speak') renderSpeak();
+  if(id==='lessons') renderLessons();
+  if(id==='lesson') renderLesson();
+  if(id==='words') renderWords();
+  if(id==='write') renderWrite();
+  if(id==='exams') renderExams();
+  if(id==='me') renderMe();
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){ go(g.dataset.go); }
+});
+
+/* ---------- avatar ---------- */
+const AVATAR_F=`<svg viewBox="0 0 120 120" role="img" aria-label="نور">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be0d0"/><stop offset="1" stop-color="#5ec4b4"/></linearGradient></defs>
+  <rect width="120" height="120" rx="60" fill="url(#bg)"/>
+  <path d="M60 26c-14 0-23 9-23 22 0 8 3 14 8 18-9 4-15 12-16 26h62c-1-14-7-22-16-26 5-4 8-10 8-18 0-13-9-22-23-22z" fill="#26343f"/>
+  <circle cx="60" cy="52" r="19" fill="#f3d3b8"/>
+  <path d="M41 47c2-12 9-17 19-17s17 5 19 17c-6-4-12-6-19-6s-13 2-19 6z" fill="#26343f"/>
+  <circle cx="53" cy="52" r="2.2" fill="#26343f"/><circle cx="67" cy="52" r="2.2" fill="#26343f"/>
+  <path d="M54 60c2 2.4 10 2.4 12 0" stroke="#c98a6b" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M34 92c4-11 13-16 26-16s22 5 26 16" fill="#0f766e"/>
+  <circle cx="30" cy="60" r="4" fill="#f3d3b8"/><circle cx="90" cy="60" r="4" fill="#f3d3b8"/>
+</svg>`;
+const AVATAR_M=`<svg viewBox="0 0 120 120" role="img" aria-label="وليد">
+  <defs><linearGradient id="bgm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fc7e8"/><stop offset="1" stop-color="#5f9fd6"/></linearGradient></defs>
+  <rect width="120" height="120" rx="60" fill="url(#bgm)"/>
+  <circle cx="60" cy="54" r="21" fill="#e8c3a0"/>
+  <path d="M39 50c0-14 9-21 21-21s21 7 21 21c-4-7-11-10-21-10s-17 3-21 10z" fill="#2a2420"/>
+  <circle cx="52" cy="54" r="2.4" fill="#2a2420"/><circle cx="68" cy="54" r="2.4" fill="#2a2420"/>
+  <path d="M53 63c3 2.6 11 2.6 14 0" stroke="#b07a5c" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <path d="M33 96c4-13 14-18 27-18s23 5 27 18" fill="#134e6b"/>
+  <path d="M48 80c4 3 20 3 24 0" stroke="#e8c3a0" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>`;
+function avatar(){ return S.gender==='m'?AVATAR_M:AVATAR_F; }
+
+/* ---------- onboarding ---------- */
+function renderOnboard(){
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  const ob=document.getElementById('sc-onboard'); ob.classList.add('active');
+  ob.innerHTML=`
+  <div style="padding:10px 4px 0">
+    <div class="hi muted small">خطوة واحدة قبل ما نبدأ</div>
+    <h1 style="margin-top:4px">تحب مدرّسك يكون مين؟</h1>
+    <p class="muted small">الاسم والشكل والصوت بيتغيروا مع اختيارك، وتقدر تغيّره في أي وقت من الإعدادات. تقدمك مش بيضيع.</p>
+    <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
+      <button class="card pick" data-pick="f" style="text-align:center;border:2px solid transparent;cursor:pointer;padding:18px 10px">
+        <div class="avatar" style="width:86px;height:86px;margin:0 auto 10px;border:0">${AVATAR_F}</div>
+        <b style="display:block;font-size:1.05rem">نور</b>
+        <span class="small muted">مدرّسة · بنت</span>
+      </button>
+      <button class="card pick" data-pick="m" style="text-align:center;border:2px solid transparent;cursor:pointer;padding:18px 10px">
+        <div class="avatar" style="width:86px;height:86px;margin:0 auto 10px;border:0">${AVATAR_M}</div>
+        <b style="display:block;font-size:1.05rem">وليد</b>
+        <span class="small muted">مدرّس · ولد</span>
+      </button>
+    </div>
+    <p class="small muted" style="margin-top:14px">بعد الاختيار هسألك اسمك، وبعدها نبدأ على طول.</p>
+  </div>`;
+  ob.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+    S.gender=b.dataset.pick; save();
+    renderHome();
+    speak('أهلاً بيك. أنا '+coach().name+'.');
+    go('home');
+    setTimeout(askName,300);
+  });
+}
+
+/* ---------- home ---------- */
+function renderHome(){
+  const t=topicOfDay();
+  const away=S.lastVisit?Math.floor((Date.now()-S.lastVisit)/864e5):0;
+  let greet;
+  if(!S.name){ greet='أهلاً! أنا '+coach().name+'. إيه اسمك؟'; }
+  else if(away>=2){ greet=pick(LINES.greetAway,'away').replace('{days}',away).replace('{where}',wherePhrase()); }
+  else if(S.lastUnit){ greet=pick(LINES.greetBack,'back').replace('{where}',wherePhrase()); }
+  else { greet=pick(LINES.greetNew,'new'); }
+  const lv=levelByCode(S.level), pr=levelProgress(lv);
+
+  $('#sc-home').innerHTML=`
+  <div class="hero">
+    <div class="avatar-wrap"><div class="avatar">${avatar()}</div></div>
+    <div class="hi">${S.name?('صباح الخير، '+S.name):'أهلاً بيك'}</div>
+    <div class="hi" style="margin-top:6px">Today's topic</div>
+    <h1>${t.t} <span class="small" style="opacity:.8">· ${t.ar}</span></h1>
+    <div class="wrap">
+      <span class="topic" dir="ltr">${S.level} · ${pr.done}/${pr.total}</span>
+      <span class="topic">${S.streak?('🔥 '+S.streak+' يوم'):'أول يوم'}</span>
+    </div>
+    <div class="speech" id="nour-speech"><span class="name">${coach().name}</span>${greet}</div>
+    <div class="actions">
+      <button class="btn primary" data-act="talk">Speak now</button>
+      <button class="btn" data-act="topic">Talk about it</button>
+      <button class="btn" data-act="daily">Daily practice · 10 دقايق</button>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="stat"><b>${pr.done}</b><span>وحدة خلصتها</span></div>
+    <div class="stat"><b>${Object.keys(S.words).length}</b><span>كلمة في بنكك</span></div>
+    <div class="stat"><b>${S.streak}</b><span>ستريك</span></div>
+  </div>
+  <div class="bar"><i style="width:${pr.pct}%"></i></div>
+  <p class="small muted" style="margin-top:6px">${S.level} مكتمل ${pr.pct}%. ${nextUnit()?('الدرس الجاي: الوحدة '+nextUnit().unit.n+' في <bdi>'+nextUnit().level.code+'</bdi>'):'خلّصت كل الوحدات الجاهزة.'}</p>
+
+  <div class="tiles">
+    <div class="tile" data-go="talk"><div class="ico">💬</div><b>Conversation</b><span>اتكلم مع '+coach().name+'، ميكروفون وإجابة</span></div>
+    <div class="tile t2" data-go="lessons"><div class="ico">📚</div><b>Lessons</b><span>وحدات A1 وA2 وBusiness</span></div>
+    <div class="tile t3" data-go="words"><div class="ico">🗂️</div><b>Words & quizzes</b><span>فلاش كاردز ومراجعة متباعدة</span></div>
+    <div class="tile" data-act="daily"><div class="ico">⏱️</div><b>Daily practice</b><span>10 دقايق: كلمة، جملة، تسجيل</span></div>
+    <div class="tile t2" data-act="shadow"><div class="ico">🎧</div><b>Listening & Shadowing</b><span>فيديو + خطوات الشادوينج</span></div>
+    <div class="tile t3" data-go="write"><div class="ico">✍️</div><b>Learn to write</b><span>مهام كتابة بنموذج</span></div>
+    <div class="tile t2" data-go="exams"><div class="ico">📻</div><b>IELTS & Radio</b><span>تدريب امتحان واستماع</span></div>
+    <div class="tile" data-go="me"><div class="ico">📈</div><b>My progress</b><span>شاراتك ومستواك</span></div>
+  </div>
+  <p class="small muted" style="margin-top:14px">اللي جاي: IELTS، Radio، Reading aloud، Learn to write. مش هينزل قبل ما يبقى جاهز.</p>
+  `;
+  $('#sc-home .avatar-wrap').insertAdjacentHTML('beforebegin','');
+}
+
+/* ---------- name capture ---------- */
+function askName(){
+  const h=document.querySelector('.hero'); if(!h) return;
+  const box=document.createElement('div');
+  box.className='speech'; box.style.marginTop='10px';
+  box.innerHTML='<span class="name">'+coach().name+'</span>قبل ما نبدأ، إيه اسمك؟<div class="typebar" style="margin-top:8px"><input id="name-in" placeholder="اكتب اسمك" autocomplete="off" maxlength="20"><button class="btn sm primary" id="name-ok">يلا</button></div>';
+  h.appendChild(box);
+  const inp=box.querySelector('#name-in'); inp.focus();
+  const ok=function(){ const v=inp.value.trim(); if(!v) return; S.name=v.split(/\s+/)[0]; save(); renderHome(); speak('أهلاً '+S.name+'، خلينا نبدأ.'); };
+  box.querySelector('#name-ok').onclick=ok;
+  inp.addEventListener('keydown',function(e){ if(e.key==='Enter') ok(); });
+}
+
+/* ---------- talk ---------- */
+const SCRIPTS={
+  'Planes':[
+    {her:'Do you like flying, or does it make you nervous?', ar:'بتحب الطيران ولا بيتعبك؟', opts:[
+      {t:'I like it. I feel excited when the plane takes off.', kw:['like','excited','plane'], react:'حلو. "Takes off" كلمة هتحتاجها في المطار كتير.'},
+      {t:'I get a bit nervous, but I am fine once we are up.', kw:['nervous','fine'], react:'طبيعي جداً. "Once we are up" جملة إنجليزي حقيقية.'}
+    ]},
+    {her:'Window seat or aisle seat — which one do you prefer?', ar:'شباك ولا ممر؟', opts:[
+      {t:'Window seat, please. I like looking at the clouds.', kw:['window','clouds'], react:'"Window seat" و"aisle seat" الاتنين مهمين في المطار.'},
+      {t:'I prefer the aisle, so I can move easily.', kw:['aisle','move'], react:'"So I can" أسهل طريقة تقول بيها السبب.'}
+    ]},
+    {her:'Tell me about the last flight you took. Where did you go?', ar:'آخر سفرة بالطيارة كانت فين؟', opts:[
+      {t:'Last year I flew to Jeddah for work. The flight was two hours.', kw:['flew','work','hours'], react:'لاحظت الماضي: flew, was. ده اللي محتاجينه.'},
+      {t:'I have not flown for a long time, but I want to visit Turkey.', kw:['flown','want','visit'], react:'"I have not flown" — present perfect صح.'}
+    ]}
+  ],
+  'Your hometown':[
+    {her:'Where are you from, and how big is your town?', ar:'إنت منين، وبلدك كبيرة؟', opts:[
+      {t:'I am from Egypt. It is a big country in the north of Africa.', kw:['from','country','egypt'], react:'"In the north of" أدق من "north".'},
+      {t:'I am from a small town near the sea. It is quiet.', kw:['town','sea','quiet'], react:'"Quiet" كلمة بسيطة وبتوصف كتير.'}
+    ]},
+    {her:'What do you like most about it?', ar:'أكتر حاجة بتحبها فيها؟', opts:[
+      {t:'I like the people. Everyone is friendly and helpful.', kw:['people','friendly'], react:'"Friendly" و"helpful" وصف سريع ومفيد.'},
+      {t:'The food, honestly. The street food is amazing.', kw:['food','street'], react:'"Honestly" بتخلي الكلام طبيعي أكتر.'}
+    ]},
+    {her:'If I visit, what should I see first?', ar:'لو زرتك، أشوف إيه الأول؟', opts:[
+      {t:'You should visit the old market in the morning.', kw:['market','morning'], react:'"You should" للنصيحة — صح.'},
+      {t:'The river at sunset. It is the best time.', kw:['river','sunset'], react:'"At sunset" تعبير ثابت.'}
+    ]}
+  ],
+  'A normal day':[
+    {her:'What time do you usually wake up?', ar:'بتصحى عادةً الساعة كام؟', opts:[
+      {t:'I usually wake up at seven and have breakfast.', kw:['wake','seven','breakfast'], react:'"Usually" مكانها صح قبل الفعل.'},
+      {t:'Around six, because I start work early.', kw:['six','start','early'], react:'"Because" وصلت السبب بجملة كاملة.'}
+    ]},
+    {her:'How do you get to work or school?', ar:'بتروح الشغل إزاي؟', opts:[
+      {t:'I take the bus, and it takes about forty minutes.', kw:['bus','minutes'], react:'خد بالك: "take the bus" و"it takes time" فعلين مختلفين.'},
+      {t:'I drive, but traffic is bad in the morning.', kw:['drive','traffic'], react:'"Traffic is bad" تعبير جاهز.'}
+    ]},
+    {her:'What do you do in the evening?', ar:'بتعمل إيه بالليل؟', opts:[
+      {t:'I study English for half an hour, then I relax.', kw:['study','relax'], react:'"Then" بترتب الحدوتة. ممتاز.'},
+      {t:'I watch something with my family and go to bed early.', kw:['watch','family','bed'], react:'"Go to bed" مش "go to sleep" — الفرق مهم.'}
+    ]}
+  ],
+  'Food':[
+    {her:'What is your favourite food, and why?', ar:'أكلتك المفضلة وليه؟', opts:[
+      {t:'Koshari. It is cheap, filling, and I grew up with it.', kw:['koshari','cheap'], react:'"I grew up with it" جملة بتضيف إحساس.'},
+      {t:'Grilled chicken. It is simple and I can cook it.', kw:['chicken','cook'], react:'"I can cook it" — can + الفعل الأصلي، صح.'}
+    ]},
+    {her:'Do you cook, or do you eat out more?', ar:'بتطبخ ولا بتاكل برة؟', opts:[
+      {t:'I cook most days, but I eat out on weekends.', kw:['cook','weekend'], react:'"Most days" و"on weekends" تعبيرين طبيعيين.'},
+      {t:'I eat out a lot because I am busy.', kw:['eat out','busy'], react:'"Eat out" = ياكل برة، مش "eat outside".'}
+    ]},
+    {her:'Tell me about a dish from your country.', ar:'احكيلي عن أكلة من بلدك.', opts:[
+      {t:'Molokhia with rice. We eat it with chicken and bread.', kw:['molokhia','rice'], react:'"We eat it with" وصف بسيط وواضح.'},
+      {t:'Ful and falafel in the morning. It is a street breakfast.', kw:['ful','breakfast'], react:'"Street breakfast" صورة حلوة ومفهومة.'}
+    ]}
+  ],
+  'Work':[
+    {her:'What do you do, and what is the hardest part of it?', ar:'بتشتغل إيه، وإيه أصعب حاجة فيه؟', opts:[
+      {t:'I work as an accountant. The hardest part is the deadlines.', kw:['work','deadline'], react:'"Work as + وظيفة" صح. و"the hardest part is" بداية ممتازة.'},
+      {t:'I am a student, but I do freelance design. Time is the problem.', kw:['student','design','time'], react:'"Do freelance" تعبير شائع. تمام.'}
+    ]},
+    {her:'Do you work with a team or alone?', ar:'بتشتغل مع فريق ولا لوحدك؟', opts:[
+      {t:'With a team of five. We have a short meeting every morning.', kw:['team','meeting'], react:'"A team of five" أدق من "five team".'},
+      {t:'Mostly alone, but I talk to clients every day.', kw:['alone','clients'], react:'"Mostly" كلمة بتظبط المعنى.'}
+    ]},
+    {her:'What would you like to change about your job?', ar:'عايز تغيّر إيه في شغلك؟', opts:[
+      {t:'I would like a clearer schedule and fewer meetings.', kw:['schedule','meetings'], react:'"I would like" أهدى من "I want".'},
+      {t:'I want to work from home two days a week.', kw:['home','week'], react:'"Work from home" تعبير ثابت.'}
+    ]}
+  ],
+  'At the doctor':[
+    {her:'What seems to be the problem today?', ar:'إيه اللي تعبان فيه؟', opts:[
+      {t:'I have a sore throat and a headache since yesterday.', kw:['sore','throat','headache'], react:'"Sore throat" و"headache" وصف دقيق. لاحظ "since yesterday".'},
+      {t:'My stomach hurts when I eat, and I feel tired.', kw:['stomach','hurts','tired'], react:'"My stomach hurts" تعبير سليم ومباشر.'}
+    ]},
+    {her:'Do you have a temperature?', ar:'عندك حرارة؟', opts:[
+      {t:'Yes, thirty eight. I took a pill this morning.', kw:['yes','temperature','pill'], react:'الأرقام بالدرجة المئوية عادي في الإنجليزي: thirty eight.'},
+      {t:'I do not think so, but I feel cold all the time.', kw:['no','cold','feel'], react:'"I feel cold" جملة بسيطة وسليمة.'}
+    ]},
+    {her:'I will give you a prescription. Take it twice a day after food.', ar:'هكتبلك روشتة، مرتين في اليوم بعد الأكل.', opts:[
+      {t:'Thank you, doctor. Should I come back next week?', kw:['thank','come','back'], react:'"Should I" سؤال مهذب للمتابعة.'},
+      {t:'Thanks. Is it OK to go to work tomorrow?', kw:['thanks','work','tomorrow'], react:'"Is it OK to" سؤال طبيعي جداً.'}
+    ]}
+  ],
+  'Shopping':[
+    {her:'Can I help you find anything?', ar:'أقدر أساعدك في حاجة؟', opts:[
+      {t:'Yes, please. I am looking for a jacket in medium.', kw:['looking','jacket','medium'], react:'"I am looking for" هو التعبير الأساسي في المحلات.'},
+      {t:'Just looking, thanks. I will call you if I need help.', kw:['looking','thanks','help'], react:'"Just looking" رد طبيعي ومهذب.'}
+    ]},
+    {her:'This one is on sale. It is thirty percent off.', ar:'ده عليه تخفيض، خصم تلاتين في المية.', opts:[
+      {t:'That is a good price. Do you have it in blue?', kw:['price','blue','have'], react:'"Do you have it in" + لون: الصيغة الصح.'},
+      {t:'Is the discount only for today?', kw:['discount','today'], react:'سؤال عملي قبل ما تشتري.'}
+    ]},
+    {her:'Would you like to pay by card or cash?', ar:'هتدفع كاش ولا كارت؟', opts:[
+      {t:'By card, please. Can I have a receipt?', kw:['card','receipt'], react:'"Can I have a receipt" مهمة لو احتجت ترجّع الحاجة.'},
+      {t:'Cash is fine. Keep the change.', kw:['cash','change'], react:'"Keep the change" تعبير ثابت.'}
+    ]}
+  ],
+  'Travel plans':[
+    {her:'Where would you like to go this year?', ar:'عايز تسافر فين السنة دي؟', opts:[
+      {t:'I would like to visit Turkey. I have never been there.', kw:['would','turkey','never'], react:'"I would like to" ألطف من "I want".'},
+      {t:'Somewhere quiet by the sea, maybe in May.', kw:['quiet','sea','may'], react:'"Somewhere quiet" وصف مرن.'}
+    ]},
+    {her:'How long are you planning to stay?', ar:'هتقعد قد إيه؟', opts:[
+      {t:'About a week. I want to see two cities.', kw:['week','see','cities'], react:'"About a week" تقريب مهذب.'},
+      {t:'Just four days, because of work.', kw:['days','work'], react:'"Because of" + اسم: صح.'}
+    ]},
+    {her:'Do you prefer to book early or last minute?', ar:'بتحب تحجز بدري ولا آخر لحظة؟', opts:[
+      {t:'I always book early. It is cheaper and safer.', kw:['book','early','cheaper'], react:'"Book" هنا فعل بمعنى يحجز.'},
+      {t:'Last minute, if I find a good deal.', kw:['last','minute','deal'], react:'"A good deal" يعني عرض كويس.'}
+    ]}
+  ],
+  'A job interview':[
+    {her:'Tell me a little about yourself.', ar:'احكيلي عن نفسك.', opts:[
+      {t:'I have worked in customer service for three years, and I enjoy solving problems.', kw:['worked','years','problems'], react:'قاعدة قوية: شغلك + المدة + حاجة بتحبها.'},
+      {t:'I am a graduate of commerce, and I am learning data analysis now.', kw:['graduate','learning','analysis'], react:'"I am learning" بتوضح إنك بتتطور.'}
+    ]},
+    {her:'Why do you want to work with us?', ar:'ليه عايز تشتغل معانا؟', opts:[
+      {t:'Your team is known for good training, and I want to grow here.', kw:['team','training','grow'], react:'"I want to grow" إجابة كويسة.'},
+      {t:'I like what you build, and the role fits my experience.', kw:['like','role','experience'], react:'"Fits my experience" بيربط بينك وبين الوظيفة.'}
+    ]},
+    {her:'What is your biggest weakness?', ar:'إيه أكبر نقطة ضعف عندك؟', opts:[
+      {t:'I used to speak too fast in meetings, so I now prepare my points first.', kw:['speak','fast','prepare'], react:'أحسن شكل للإجابة: ضعف + اللي عملته عشان تحله.'},
+      {t:'I take on too much work, but I am learning to say no politely.', kw:['work','learning','no'], react:'"Learning to say no politely" صادقة ومهنية.'}
+    ]}
+  ],
+  'Phone calls':[
+    {her:'Good morning, Mawqif Company. How can I help you?', ar:'صباح الخير، شركة موقف. أقدر أساعدك إزاي؟', opts:[
+      {t:'Hello, this is Ahmed. May I speak to Sara, please?', kw:['this is','speak','please'], react:'"This is" هو الصح في التليفون، مش "I am".'},
+      {t:'Hi, I am calling about my order number four two one.', kw:['calling','about','order'], react:'"I am calling about" افتتاحية مثالية.'}
+    ]},
+    {her:'She is not available right now. Can I take a message?', ar:'مش متاحة دلوقتي. آخد رسالة؟', opts:[
+      {t:'Yes, please ask her to call me back after two.', kw:['ask','call','back'], react:'"Call me back" صح.'},
+      {t:'No, thanks. I will try again later.', kw:['thanks','later','again'], react:'"I will try again later" رد مهذب.'}
+    ]},
+    {her:'Sorry, could you repeat that? The line is not clear.', ar:'معلش، تعيد؟ الخط مش واضح.', opts:[
+      {t:'Of course. My number is zero one zero, two three four.', kw:['of course','number'], react:'"Of course" بتخلي الرد ودود.'},
+      {t:'Sure, I will spell it for you.', kw:['spell','sure'], react:'"Spell" يعني يتهجى، ومهمة في التليفون.'}
+    ]}
+  ],
+  'Complaining politely':[
+    {her:'Thank you for calling. What is the issue?', ar:'شكرًا لاتصالك. إيه المشكلة؟', opts:[
+      {t:'I ordered a bag last week, and it has not arrived yet.', kw:['ordered','week','arrived'], react:'الترتيب: إيه اللي طلبته + إمتى + إيه اللي حصل.'},
+      {t:'There is a problem with my order. The colour is different.', kw:['problem','order','different'], react:'"There is a problem with" بداية محترمة.'}
+    ]},
+    {her:'I am sorry about that. What would you like us to do?', ar:'معلش. تحب نعمل إيه؟', opts:[
+      {t:'Could you send the right one, or refund the money?', kw:['could','send','refund'], react:'"Could you" ألطف من "can you".'},
+      {t:'I would prefer a refund, please.', kw:['prefer','refund'], react:'"I would prefer" تعبير مهذب وواضح.'}
+    ]},
+    {her:'I can process the refund today. Anything else?', ar:'أقدر أعمل الاسترجاع النهاردة. حاجة تانية؟', opts:[
+      {t:'That is all, thank you for your help.', kw:['all','thank'], react:'إغلاق مهذب وقصير.'},
+      {t:'Could you email me a confirmation? Thanks a lot.', kw:['email','confirmation','thanks'], react:'"A confirmation" طلب عملي.'}
+    ]}
+  ]
+};
+
+let talk={topic:null, step:0, msgs:[], rec:null, listening:false};
+
+function renderTalk(){
+  const t=talk.topic||(talk.topic=topicOfDay());
+  const script=SCRIPTS[t.t]||SCRIPTS['Planes'];
+  if(!talk.msgs.length){
+    talk.msgs=[{who:'her', text:t.line, ar:''}];
+    talk.step=0;
+    speak(t.line);
+  }
+  $('#sc-talk').innerHTML=`
+  <div class="row" style="margin-bottom:10px">
+    <div class="avatar" style="width:54px;height:54px;border:0;background:var(--brand-soft)">${avatar()}</div>
+    <div>
+      <b>${coach().name}</b>
+      <div class="small muted">موضوع النهاردة: ${t.t} · ${t.ar}</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" data-act="switch-topic" title="غيّر الموضوع">🔄</button>
+  </div>
+  <div class="chat" id="chat"></div>
+  <div class="choices" id="choices"></div>
+  <div class="mic-bar">
+    <button class="mic" id="mic" data-act="mic" aria-label="اتكلم">🎤</button>
+    <div class="typebar">
+      <input id="typed" placeholder="أو اكتب ردك بالإنجليزي…" autocomplete="off">
+      <button class="btn sm primary" data-act="send">ابعت</button>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:8px">الميكروفون بيشتغل في Chrome. لو مش متاح، اكتب ردك وهيتقيّم بنفس الطريقة. التقييم تقريبي — مش بديل مدرّس.</p>
+  <div class="row" style="margin-top:10px">
+    <button class="btn sm" data-act="finish">خلصنا الجلسة</button>
+    <button class="btn sm" data-act="replay">اسمع آخر رد</button>
+  </div>`;
+  paintChat();
+  paintChoices(script);
+}
+function paintChat(){
+  const c=$('#chat'); if(!c) return;
+  c.innerHTML=talk.msgs.map(m=>`<div class="msg ${m.who==='her'?'her':'me'}"><span dir="auto">${m.text}</span>${m.ar?`<div class="small muted" style="margin-top:4px">${m.ar}</div>`:''}${m.score!=null?`<span class="score">تقييم تقريبي: ${m.score}%</span>`:''}</div>`).join('');
+  c.scrollIntoView({block:'end'});
+}
+function paintChoices(script){
+  const box=$('#choices'); if(!box) return;
+  const step=script[talk.step];
+  if(!step){ box.innerHTML=''; return; }
+  box.innerHTML=step.opts.map((o,i)=>`<button class="choice" data-opt="${i}"><span class="en" dir="ltr" style="display:block;text-align:left">${o.t}</span></button>`).join('');
+}
+function scoreReply(text, kw){
+  const t=' '+text.toLowerCase().replace(/[^a-z\s']/g,' ')+' ';
+  if(!kw || !kw.length) return 55;
+  const hit=kw.filter(k=>t.includes(k.toLowerCase())).length;
+  const words=text.trim().split(/\s+/).length;
+  let s=Math.round(hit/kw.length*80)+ (words>=4?12:4);
+  return Math.max(20,Math.min(98,s));
+}
+function answer(text, optIdx){
+  const t=talk.topic||topicOfDay();
+  const script=SCRIPTS[t.t]||SCRIPTS['Planes'];
+  const step=script[talk.step];
+  if(!step) return;
+  let chosen=step.opts[optIdx];
+  if(!chosen){
+    chosen=step.opts.find(o=>o.kw.some(k=>text.toLowerCase().includes(k)))||step.opts[0];
+  }
+  const sc=scoreReply(text, chosen.kw);
+  talk.msgs.push({who:'me', text:text, score:sc});
+  talk.step++;
+  const react = sc>=60? chosen.react : pick(LINES.nudge,'nudge');
+  talk.msgs.push({who:'her', text:react});
+  speak(chosen.react);
+  paintChat(); paintChoices(script);
+  if(talk.step>=script.length){
+    const close=pick(LINES.encourage,'enc');
+    talk.msgs.push({who:'her', text:close+' لو عايز، نغيّر الموضوع أو نسمع الجلسة تاني.'});
+    $('#choices').innerHTML='';
+  }
+  if(sc<60){ S.mistakes=(S.mistakes||[]).concat([text.slice(0,40)]).slice(-20); save(); }
+}
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-opt]');
+  if(o){ const t=talk.topic||topicOfDay(); const sc=SCRIPTS[t.t]||SCRIPTS['Planes']; const step=sc[talk.step]; if(step){ const opt=step.opts[+o.dataset.opt]; answer(opt.t, +o.dataset.opt); } return; }
+});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]'); if(!a) return;
+  const act=a.dataset.act;
+  if(act==='talk'){ go('talk'); }
+  if(act==='topic'){ go('talk'); }
+  if(act==='daily'){ dailyPractice(); }
+  if(act==='shadow'){ go('lessons'); }
+  if(act==='switch-topic'){
+    const opts=TOPICS.filter(x=>x.t!==(talk.topic||{}).t);
+    talk.topic=opts[Math.floor(Math.random()*opts.length)];
+    talk.msgs=[]; talk.step=0; renderTalk();
+    speak('New topic: '+talk.topic.t);
+  }
+  if(act==='send'){ const v=$('#typed').value.trim(); if(v){ answer(v); $('#typed').value=''; } }
+  if(act==='replay'){ const last=[...talk.msgs].reverse().find(m=>m.who==='her'); if(last) speak(last.text); }
+  if(act==='finish'){ finishTalk(); }
+});
+
+/* ---------- mic ---------- */
+function initMic(){
+  const btn=$('#mic'); if(!btn) return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ btn.disabled=true; btn.title='الميكروفون مش مدعوم في المتصفح ده'; return; }
+  if(talk.rec) return;
+  const r=new SR(); r.lang='en-US'; r.interimResults=false; r.maxAlternatives=1;
+  r.onresult=ev=>{ const txt=ev.results[0][0].transcript; answer(txt); };
+  r.onend=()=>{ btn.classList.remove('listening'); talk.listening=false; };
+  r.onerror=()=>{ btn.classList.remove('listening'); talk.listening=false; toast('الميكروفون مقفول. استعمل الكتابة.'); };
+  talk.rec=r;
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#mic')) return;
+  if(!talk.rec) initMic();
+  const btn=$('#mic'); if(!talk.rec) return;
+  if(talk.listening){ talk.rec.stop(); return; }
+  try{ talk.rec.start(); talk.listening=true; btn.classList.add('listening'); }catch(err){}
+});
+
+function finishTalk(){
+  const t=talk.topic||topicOfDay();
+  const bye=pick(LINES.bye,'bye').replace('{name}',S.name||'');
+  talk.msgs.push({who:'her', text:bye});
+  speak(bye);
+  paintChat();
+  toast('جلسة حلوة. <b>+1</b> في الستريك');
+  bumpStreak();
+}
+function bumpStreak(){
+  const today=todayKey();
+  if(LS.get('streakDay','')!==today){
+    S.streak=(S.streak||0)+1; LS.set('streakDay',today); save();
+  }
+}
+function dailyPractice(){
+  const n=nextUnit();
+  toast('Daily practice: '+(n?('وحدة '+n.unit.n+' · '+n.level.code):'مراجعة كلمات')+' — 10 دقايق');
+  go(n?'lessons':'words');
+}
+
+/* ---------- lessons ---------- */
+function renderLessons(){
+  const tabs=ALL_LEVELS().map(lv=>{
+    const pr=levelProgress(lv);
+    return `<button class="btn sm ${lv.code===S.level?'primary':''}" data-lv="${lv.code}">${lv.code} · ${pr.pct}%</button>`;
+  }).join('');
+  const lv=levelByCode(S.level);
+  $('#sc-lessons').innerHTML=`
+    <h1 style="margin-top:4px">Lessons</h1>
+    <p class="small muted">${lv.name} · ${lv.weeks} · ${lv.hours}</p>
+    <div class="wrap" style="margin-bottom:12px">${tabs}</div>
+    <div id="unit-list">${(lv.units||[]).map(u=>unitCard(lv,u)).join('')}</div>
+    <div id="level-test-${lv.code}">${renderLevelTest(lv.code)}</div>`;
+  $$('#sc-lessons [data-lv]').forEach(b=>b.onclick=()=>{ S.level=b.dataset.lv; save(); renderLessons(); });
+}
+function unitCard(lv,u){
+  if(u.pending) return `<details><summary>الوحدة ${u.n} — ${u.title} <span class="chip">لسه بيتجهز</span></summary><div class="d-body small muted">مخططة، وهتتبني بنفس شكل باقي الوحدات.</div></details>`;
+  const done=!!S.done[lv.code+'-u'+u.n];
+  return `<details data-unit="${lv.code}-${u.n}"><summary>${done?'✅':'▫️'} الوحدة ${u.n} — ${u.title}</summary>
+    <div class="d-body">
+      <p class="small muted">${u.aim||''}</p>
+      ${u.listen&&u.listen.video?`<div class="vfac" data-v="${u.listen.video.id}" style="background-image:url(https://i.ytimg.com/vi/${u.listen.video.id}/hqdefault.jpg)"><div class="play"></div><div class="cap">${u.listen.video.t} · ${u.listen.video.len}</div></div>`:''}
+      <div class="wrap" style="margin:8px 0">
+        <button class="btn sm" data-lv2="${lv.code}" data-n="${u.n}">افتح الدرس كامل</button>
+        <button class="btn sm ${done?'soft':''}" data-done="${lv.code}-${u.n}">${done?'✓ خلصت':'علّم كخلصت'}</button>
+      </div>
+    </div></details>`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-done]'); if(!b) return;
+  const k=b.dataset.done; S.done[k]=!S.done[k]; save();
+  const lv=levelByCode(k.split('-')[0]); const pr=levelProgress(lv);
+  b.textContent=S.done[k]?'✓ خلصت':'علّم كخلصت';
+  if(S.done[k]){
+    speak(pick(LINES.encourage,'enc'));
+    toast(pr.pct===100?'🎉 خلّصت <b>'+lv.code+'</b> كامل!':'👏 تمام، الوحدة خلصت.');
+  }
+  renderLessons();
+});
+document.addEventListener('click',e=>{
+  const f=e.target.closest('.vfac');
+  if(f && !f.dataset.loaded){ f.dataset.loaded='1'; f.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${f.dataset.v}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`; }
+});
+
+/* ---------- words ---------- */
+const BANK=[
+  ['wake up','أصحى','I wake up at seven.'],
+  ['commute','أروح وأرجع من الشغل','My commute takes an hour.'],
+  ['deadline','آخر ميعاد','The deadline is on Thursday.'],
+  ['colleague','زميل شغل','She is my colleague.'],
+  ['meeting','اجتماع','I have a meeting at ten.'],
+  ['delay','تأخير','Sorry for the delay.'],
+  ['schedule','جدول','The schedule changed.'],
+  ['update','تحديث','Send me an update.'],
+  ['client','عميل','The client agreed.'],
+  ['invoice','فاتورة','I sent the invoice.'],
+  ['budget','ميزانية','We are over budget.'],
+  ['report','تقرير','I read the report.'],
+  ['attach','يرفق','I attached the file.'],
+  ['confirm','يأكد','Please confirm the time.'],
+  ['reschedule','يعيد الجدولة','Can we reschedule?'],
+  ['apologise','يعتذر','I apologise for the mistake.'],
+  ['expensive','غالي','That is too expensive.'],
+  ['cheap','رخيص','This one is cheap.'],
+  ['receipt','إيصال','Keep the receipt.'],
+  ['refund','استرداد','I asked for a refund.'],
+  ['luggage','شنط السفر','My luggage is heavy.'],
+  ['boarding pass','بطاقة الصعود','Show your boarding pass.'],
+  ['gate','بوابة','Gate twelve.'],
+  ['book','يحجز','I booked a flight.'],
+  ['trip','رحلة','The trip was long.'],
+  ['hire','يوظّف','They hired two people.'],
+  ['interview','مقابلة','The interview went well.'],
+  ['salary','مرتب','The salary is fair.'],
+  ['experience','خبرة','I have three years of experience.'],
+  ['apply','يقدّم على وظيفة','I applied for the job.'],
+  ['improve','يحسّن','I want to improve my English.'],
+  ['practise','يتدرب','Practise every day.'],
+  ['pronounce','ينطق','How do you pronounce this?'],
+  ['meaning','معنى','What is the meaning?'],
+  ['repeat','يعيد','Could you repeat that?'],
+  ['understand','يفهم','I understand now.'],
+  ['explain','يشرح','Can you explain it?'],
+  ['agree','يوافق','I agree with you.'],
+  ['disagree','يختلف','I disagree, honestly.'],
+  ['suggest','يقترح','I suggest we wait.'],
+  ['appointment','ميعاد محدد','I have a dentist appointment at five.'],
+  ['available','متاح','Are you available tomorrow?'],
+  ['borrow','يستلف','Can I borrow your pen?'],
+  ['busy','مشغول','I am busy this morning.'],
+  ['choose','يختار','You can choose any seat.'],
+  ['comfortable','مريح','The chair is very comfortable.'],
+  ['compare','يقارن','Compare the two prices first.'],
+  ['complain','يشتكي','I want to complain about the noise.'],
+  ['cost','يكلف','How much does it cost?'],
+  ['crowded','مزدحم','The train is crowded at eight.'],
+  ['deliver','يوصل','They deliver in two days.'],
+  ['depend on','يعتمد على','It depends on the weather.'],
+  ['describe','يوصف','Can you describe the problem?'],
+  ['discount','خصم','Is there a discount for students?'],
+  ['early','مبكر','I start early on Sunday.'],
+  ['empty','فاضي','The street was empty.'],
+  ['enough','كفاية','We have enough time.'],
+  ['fill in','يملأ','Fill in this form, please.'],
+  ['find out','يعرف أو يكتشف','I found out the price today.'],
+  ['forget','ينسى','I forgot my keys.'],
+  ['free time','وقت فاضي','What do you do in your free time?'],
+  ['get better','يتحسن','My English is getting better.'],
+  ['give back','يرجّع','Give the book back tomorrow.'],
+  ['happen','يحصل','What happened at work?'],
+  ['health','صحة','Health is more important than money.'],
+  ['however','لكن مع ذلك','It is small. However, it is cheap.'],
+  ['instead','بدل من كده','Let us meet at four instead.'],
+  ['invite','يعزم','She invited me to lunch.'],
+  ['keep','يحتفظ','Keep the receipt, please.'],
+  ['late','متأخر','Sorry, I am late.'],
+  ['learn','يتعلم','I learn ten words a day.'],
+  ['lend','يسلّف','Can you lend me your charger?'],
+  ['look for','يدوّر على','I am looking for a new job.'],
+  ['lose','يضيع','I lost my card yesterday.'],
+  ['manage','يدير','She manages a small team.'],
+  ['mean','يعني','What does this word mean?'],
+  ['meet','يقابل','Nice to meet you.'],
+  ['nearby','قريب','Is there a pharmacy nearby?'],
+  ['need','يحتاج','I need a break.'],
+  ['offer','يعرض','They offered me a better price.'],
+  ['order','يطلب','I ordered coffee for two.'],
+  ['pay back','يسدد','I will pay you back on Sunday.'],
+  ['plan','يخطط','We plan to travel in May.'],
+  ['prefer','يفضّل','I prefer tea to coffee.'],
+  ['prepare','يجهّز','I prepared the slides last night.'],
+  ['problem','مشكلة','There is a problem with the printer.'],
+  ['promise','يوعد','I promise to call you.'],
+  ['quiet','هادي','The library is quiet.'],
+  ['ready','جاهز','Are you ready to start?'],
+  ['recommend','يرشّح','Can you recommend a good cafe?'],
+  ['remind','يفكّر','Remind me at six, please.'],
+  ['repair','يصلّح','They repaired my phone.'],
+  ['reply','يرد','I replied to her email.'],
+  ['save','يوفّر','I save a little every month.'],
+  ['share','يشارك','Can you share the file with me?'],
+  ['sometimes','أحيانًا','Sometimes I work from home.'],
+  ['spend','يصرف','I spend too much on coffee.'],
+  ['stay','يفضل أو يقيم','We stayed two nights.'],
+  ['take care of','يهتم بـ','I take care of the reports.'],
+  ['tired','تعبان','I am tired after the meeting.'],
+  ['travel','يسافر','I travel for work twice a month.'],
+  ['try','يحاول','Try again tomorrow.'],
+  ['usually','عادةً','I usually study at night.'],
+  ['wait for','يستنى','I am waiting for the bus.'],
+  ['worry','يقلق','Do not worry about the test.'],
+  ['achieve','يحقق','She achieved her goal this year.'],
+  ['advice','نصيحة','Can I give you some advice?'],
+  ['afford','يقدر يتحمل التكلفة','I cannot afford a new laptop now.'],
+  ['although','رغم إن','Although it was late, we finished.'],
+  ['argue','يتجادل','They argued about the plan.'],
+  ['arrange','يرتّب','Can you arrange a meeting?'],
+  ['attend','يحضر','I attended the training.'],
+  ['avoid','يتجنب','Try to avoid late meetings.'],
+  ['behaviour','سلوك','His behaviour was very professional.'],
+  ['benefit','فايدة','The new system has many benefits.'],
+  ['cancel','يلغي','We had to cancel the trip.'],
+  ['challenge','تحدي','Learning English is a good challenge.'],
+  ['charge','يحسب رسوم','They charge extra for delivery.'],
+  ['communicate','يتواصل','We communicate by email.'],
+  ['concentrate','يركّز','I cannot concentrate with noise.'],
+  ['condition','حالة أو شرط','The car is in good condition.'],
+  ['consider','يفكر في','I am considering a new course.'],
+  ['contact','يتواصل مع','Please contact me tomorrow.'],
+  ['contract','عقد','I signed the contract today.'],
+  ['convenient','مناسب','Is nine in the morning convenient?'],
+  ['customer','عميل','The customer asked for a refund.'],
+  ['damage','ضرر','There was damage to the box.'],
+  ['deal','اتفاق أو عرض','We got a good deal.'],
+  ['decide','يقرر','We decided to start early.'],
+  ['decrease','يقلل','Costs decreased last month.'],
+  ['demand','طلب قوي','There is high demand for this.'],
+  ['detail','تفصيل','Send me the details, please.'],
+  ['develop','يطوّر','We are developing a new app.'],
+  ['discuss','يناقش','Let us discuss it in the meeting.'],
+  ['earn','يكسب','I earn a fixed salary.'],
+  ['effort','مجهود','Good effort this week.'],
+  ['encourage','يشجّع','My teacher encourages me to speak.'],
+  ['environment','بيئة','The work environment is calm.'],
+  ['event','حدث','The event starts at six.'],
+  ['evidence','دليل','We need evidence before we decide.'],
+  ['expect','يتوقع','I expect a reply today.'],
+  ['fail','يفشل','I failed the first test, then passed.'],
+  ['fault','غلط أو عيب','It was my fault, sorry.'],
+  ['feature','خاصية','This feature saves time.'],
+  ['focus','يركّز','Focus on one task at a time.'],
+  ['goal','هدف','My goal is B1 this year.'],
+  ['increase','يزيد','Prices increased this month.'],
+  ['issue','مشكلة','We have an issue with the printer.'],
+  ['knowledge','معرفة','He has good knowledge of Excel.'],
+  ['mention','يذكر','You mentioned a deadline.'],
+  ['opportunity','فرصة','This is a good opportunity.'],
+  ['option','خيار','What options do we have?'],
+  ['policy','سياسة','Please read the return policy.'],
+  ['prevent','يمنع','This step prevents mistakes.'],
+  ['priority','أولوية','Safety is our first priority.'],
+  ['profit','ربح','The shop made a small profit.'],
+  ['project','مشروع','The project ends in June.'],
+  ['provide','يوفّر','We provide training for new staff.'],
+  ['quality','جودة','The quality is very good.'],
+  ['reduce','يقلل','We need to reduce costs.'],
+  ['require','يتطلب','The job requires English.'],
+  ['responsible','مسؤول','I am responsible for the report.'],
+  ['result','نتيجة','The results are ready.'],
+  ['review','يراجع','Please review the file.'],
+  ['skill','مهارة','Speaking is a skill you can build.'],
+  ['solution','حل','We found a simple solution.'],
+  ['staff','الموظفين','The staff are very helpful.'],
+  ['stress','ضغط نفسي','I feel stressed before meetings.'],
   ['support','يدعم','Thank you for your support.'],
   ['team','فريق','I work with a small team.'],
   ['train','يتدرب','I train every morning.'],
@@ -2976,4 +5903,4 @@ document.getElementById('theme-btn').onclick=function(){
 if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('nour:theme')); document.getElementById('theme-btn').textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }catch(e){} }
 </script>
 </body>
-    </html>
+</html>
