@@ -1051,7 +1051,10 @@ function playLine(text, onFail){
     const fail=()=>{ if(failed) return; failed=true; AUDIO_MISSING[id]=1; onFail(); };
     a.onerror=fail;
     const p=a.play();
-    if(p&&p.catch) p.catch(fail);
+    if(p&&p.catch) p.catch(function(err){
+      /* autoplay block is not a missing file: keep the recording, fall back this time only */
+      if(err && err.name==='NotAllowedError'){ onFail(); } else { fail(); }
+    });
   }catch(e){ onFail(); }
 }
 function speak(text, lang){
