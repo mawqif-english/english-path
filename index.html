@@ -306,6 +306,7 @@ body.no-scroll{overflow:hidden}
   <section class="screen" id="sc-level"></section>
   <section class="screen" id="sc-talk"></section>
   <section class="screen" id="sc-lessons"></section>
+  <section class="screen" id="sc-lesson"></section>
   <section class="screen" id="sc-speak"></section>
   <section class="screen" id="sc-words"></section>
   <section class="screen" id="sc-write"></section>
@@ -1164,6 +1165,7 @@ function toast(msg){
 /* ---------- router ---------- */
 const SCREENS=['home','talk','speak','lessons','words','write','exams','me'];
 function go(id){
+  releaseMics();
   document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
   const t=$('#sc-'+id); if(t) t.classList.add('active');
   $$('.nav button').forEach(b=>b.classList.toggle('active', b.dataset.go===id));
@@ -1171,6 +1173,7 @@ function go(id){
   if(id==='talk') renderTalk();
   if(id==='speak') renderSpeak();
   if(id==='lessons') renderLessons();
+  if(id==='lesson') renderLesson();
   if(id==='words') renderWords();
   if(id==='write') renderWrite();
   if(id==='exams') renderExams();
@@ -2065,12 +2068,13 @@ async function startRec(){
   spk.said=''; spk.score=null;
   if(navigator.mediaDevices&&window.MediaRecorder){
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      spk.chunks=[]; const mr=new MediaRecorder(stream);
-      mr.ondataavailable=e=>spk.chunks.push(e.data);
-      mr.onstop=()=>{ stream.getTracks().forEach(t=>t.stop()); if(spk.url) URL.revokeObjectURL(spk.url);
-        spk.url=URL.createObjectURL(new Blob(spk.chunks,{type:'audio/webm'})); spk.listening=false; gradeIt(); };
-      spk.rec=mr; mr.start(); spk.listening=true;
+      spk.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      spk.chunks=[]; const mr=new MediaRecorder(spk.stream);
+      mr.ondataavailable=e=>{ if(e.data&&e.data.size) spk.chunks.push(e.data); };
+      mr.onstop=()=>{ if(spk.stream){ spk.stream.getTracks().forEach(t=>t.stop()); spk.stream=null; }
+        if(spk.url) URL.revokeObjectURL(spk.url);
+        spk.url=URL.createObjectURL(new Blob(spk.chunks,{type:'audio/webm'})); spk.listening=false; spk.rec=null; gradeIt(); };
+      spk.rec=mr; mr.start(250); spk.listening=true;
     }catch(e){ toast('مش قادر أوصل للميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
   } else { spk.listening=true; }
   if(SR){
@@ -2087,7 +2091,7 @@ function stopRec(){
   if(spk.sr){ try{ spk.sr.stop(); }catch(e){} spk.sr=null; }
   if(spk.rec&&spk.rec.state!=='inactive'){ try{ spk.rec.stop(); }catch(e){} }
   else { spk.listening=false; gradeIt(); }
-  spk.rec=null;
+  if(spk.stream){ try{ spk.stream.getTracks().forEach(t=>t.stop()); }catch(e){} spk.stream=null; }
 }
 function gradeIt(){
   if(spk.tab==='read'){
@@ -2124,40 +2128,67 @@ function renderLevelTest(lvCode){
         <li>سجّل نفسك من هنا، واسمعه قبل ما تبعته.</li>
       </ol>
     </div>
+    ${vtWidgetHtml()}
     <div class="wrap" style="margin-top:12px">
-      <button class="btn ${vt.recording?'warm':'soft'} sm" data-vt="rec">${vt.recording?'⏹ وقّف التسجيل':'🎥 سجّل نفسك'}</button>
       <button class="btn soft sm" data-vt="form">📤 افتح الفورم</button>
       <button class="btn sm ${sent?'':'soft'}" data-vt="sent">${sent?'✅ تم الإرسال':'علّم إنك بعت'}</button>
     </div>
-    <div id="vt-live" style="margin-top:10px"></div>
-    ${vt.url?`<div class="card" style="margin-top:10px">
-      <b class="small">تسجيلك</b>
-      <video controls src="${vt.url}" style="width:100%;border-radius:12px;margin-top:8px"></video>
-      <div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="mawqif-task-${lv.code}.webm" href="${vt.url}">⬇️ نزّل التسجيل</a></div>
-    </div>`:''}
   </div>`;
 }
-async function vtStart(){
-  if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
-  try{
-    vt.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:360},audio:true});
-  }catch(e){ toast('مش قادر أوصل للكاميرا أو الميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
-  const live=$('#vt-live');
-  if(live) live.innerHTML='<video id="vt-prev" autoplay muted playsinline style="width:100%;border-radius:12px"></video>';
-  const prev=$('#vt-prev'); if(prev) prev.srcObject=vt.stream;
-  vt.chunks=[]; const mr=new MediaRecorder(vt.stream);
-  mr.ondataavailable=e=>vt.chunks.push(e.data);
-  mr.onstop=()=>{ vt.stream.getTracks().forEach(t=>t.stop()); vt.stream=null;
-    if(vt.url) URL.revokeObjectURL(vt.url);
-    vt.url=URL.createObjectURL(new Blob(vt.chunks,{type:'video/webm'})); vt.recording=false; rerenderLevelTest(); };
-  vt.rec=mr; mr.start(); vt.recording=true; rerenderLevelTest();
+function vtFmt(ms){ const s=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+function vtPlayerHtml(){
+  if(!vt.url) return '';
+  return '<div class="card" style="margin:0;padding:12px"><b class="small">تسجيلك</b>'
+    + '<video controls src="'+vt.url+'" style="width:100%;border-radius:12px;margin-top:8px"></video>'
+    + '<div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="mawqif-task.webm" href="'+vt.url+'">⬇️ نزّل التسجيل</a></div></div>';
 }
-function vtStop(){ if(vt.rec&&vt.rec.state!=='inactive'){ try{ vt.rec.stop(); }catch(e){} } }
+function vtWidgetHtml(){
+  const rec=!!vt.recording;
+  return '<div class="vt-widget" style="margin-top:12px">'
+    + '<div class="wrap" style="align-items:center;gap:10px">'
+    +   '<button class="btn '+(rec?'warm':'primary')+' sm" data-vt="rec">'+(rec?'⏹ وقّف التسجيل':'🎙️ سجّل نفسك')+'</button>'
+    +   '<span id="vt-timer" class="chip" style="display:'+(rec?'inline-block':'none')+'">'+(rec?vtFmt(Date.now()-(vt.t0||Date.now())):'00:00')+'</span>'
+    + '</div>'
+    + '<div id="vt-live" style="margin-top:10px">'+(vt.url?vtPlayerHtml():'')+'</div>'
+    + '</div>';
+}
+function vtStartTimer(){ clearInterval(vt.timer); vt.t0=Date.now(); vt.timer=setInterval(function(){ const el=$('#vt-timer'); if(el) el.textContent=vtFmt(Date.now()-vt.t0); },250); }
+function vtStopTimer(){ if(vt.timer){ clearInterval(vt.timer); vt.timer=null; } }
+function vtPaint(rec){
+  const b=document.querySelector('[data-vt="rec"]');
+  if(b){ b.textContent=rec?'⏹ وقّف التسجيل':'🎙️ سجّل نفسك'; b.className='btn '+(rec?'warm':'primary')+' sm'; }
+  const t=$('#vt-timer'); if(t) t.style.display=rec?'inline-block':'none';
+}
+async function vtStart(btn){
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  try{ vt.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:360,facingMode:'user'},audio:true}); }
+  catch(e){ toast('مش قادر أوصل للكاميرا أو الميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
+  vt.chunks=[]; const mr=new MediaRecorder(vt.stream);
+  mr.ondataavailable=e=>{ if(e.data&&e.data.size) vt.chunks.push(e.data); };
+  mr.onstop=()=>{
+    if(vt.stream){ vt.stream.getTracks().forEach(t=>t.stop()); vt.stream=null; }
+    if(vt.url) URL.revokeObjectURL(vt.url);
+    vt.url=URL.createObjectURL(new Blob(vt.chunks,{type:'video/webm'}));
+    vt.recording=false; vt.rec=null; vtStopTimer(); vtPaint(false);
+    const live=$('#vt-live'); if(live) live.innerHTML=vtPlayerHtml();
+  };
+  vt.rec=mr; mr.start(250); vt.recording=true; vtPaint(true); vtStartTimer();
+  const live=$('#vt-live');
+  if(live){
+    live.innerHTML='<div class="small" style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="width:10px;height:10px;border-radius:50%;background:#e05a5a;display:inline-block"></span> جاري التسجيل… دوس «وقّف التسجيل» لما تخلص.</div>'
+      +'<video id="vt-prev" autoplay muted playsinline style="width:100%;border-radius:12px;background:#000"></video>';
+    const prev=$('#vt-prev'); if(prev) prev.srcObject=vt.stream;
+  }
+}
+function vtStop(){
+  if(vt.rec&&vt.rec.state!=='inactive'){ try{ vt.rec.stop(); }catch(e){} }
+  if(vt.stream){ try{ vt.stream.getTracks().forEach(t=>t.stop()); }catch(e){} }
+}
 function rerenderLevelTest(){ const lv=vt.lv||S.level; renderLessons(); const el=$('#level-test-'+lv); if(el) el.scrollIntoView({block:'center'}); }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-vt]'); if(!b) return;
   const a=b.dataset.vt;
-  if(a==='rec'){ if(vt.recording) vtStop(); else { vt.lv=S.level; vtStart(); } return; }
+  if(a==='rec'){ if(vt.recording) vtStop(); else { vt.lv=S.level; vtStart(b); } return; }
   if(a==='form'){
     if(!FORM_URL){ toast('الفورم لسه بيتجهز. نزّل تسجيلك دلوقتي وهيشتغل قريب.'); return; }
     const lv=vt.lv||S.level;
@@ -2165,7 +2196,11 @@ document.addEventListener('click',e=>{
     window.open(u,'_blank');
     return;
   }
-  if(a==='sent'){ const lv=vt.lv||S.level; LS.set('sentTask_'+lv,true); toast('تمام. مهمة '+lv+' متسجلة كمرسلة.'); rerenderLevelTest(); return; }
+  if(a==='sent'){ const lv=vt.lv||S.level; LS.set('sentTask_'+lv,true);
+    const st=nextStep();
+    if(st){ toast('تمام. مهمة '+lv+' متسجلة. الخطوة الجاية: الوحدة '+st.u.n+' في '+st.lv.code); openUnit(st.lv.code,st.u.n); }
+    else { toast('تمام. مهمة '+lv+' متسجلة كمرسلة.'); go('home'); }
+    return; }
 });
 
 /* ================= learn to write ================= */
@@ -2301,6 +2336,14 @@ function nextStep(){
   }
   return null;
 }
+function pendingAhead(){
+  const order=planLevels();
+  for(let i=planIndex();i<order.length;i++){
+    const lv=order[i];
+    if((lv.units||[]).some(u=>u.pending)) return lv;
+  }
+  return null;
+}
 function levelDone(code){
   const lv=levelByCode(code); const us=(lv.units||[]).filter(u=>!u.pending);
   return us.length>0 && us.every(u=>S.done[lv.code+'-u'+u.n]);
@@ -2319,7 +2362,8 @@ function openUnit(code,n){
 function completeStep(code,n){
   S.done[code+'-u'+n]=true; save();
   const st=nextStep();
-  toast(st?('✅ تمام. الخطوة اللي بعدها: الوحدة '+st.u.n+' في <bdi>'+st.lv.code+'</bdi>'):'🎉 خلّصت المسار كله!');
+  const soon2=st?null:pendingAhead();
+  toast(st?('✅ تمام. الخطوة اللي بعدها: الوحدة '+st.u.n+' في <bdi>'+st.lv.code+'</bdi>'):(soon2?('✅ خلّصت كل الوحدات المتاحة. وحدات <bdi>'+soon2.code+'</bdi> لسه بتتجهز.'):'🎉 خلّصت المسار كله!'));
   speak(pick(LINES.encourage,'enc'));
   renderHome();
   if($('#sc-path').classList.contains('active')) renderPath();
@@ -2350,6 +2394,7 @@ function renderHome(){
       +'<div class="bar" style="margin-top:6px"><i style="width:'+pct+'%"></i></div></div></div>';
   }).join('');
 
+  const soon = st?null:pendingAhead();
   const cta = st
     ? '<div class="card next-card">'
       +'<div class="wrap" style="justify-content:space-between"><span class="chip soft-chip">خطوتك الجاية</span><span class="chip">'+st.lv.code+'</span></div>'
@@ -2357,7 +2402,12 @@ function renderHome(){
       +'<p class="small muted">'+(st.u.aim||'درس واحد بس، وبعده نروح للي بعده.')+'</p>'
       +'<div class="wrap" style="margin-top:12px"><button class="btn primary big" data-open="'+st.lv.code+':'+st.u.n+'">ابدأ الدرس</button>'
       +'<button class="btn soft" data-complete="'+st.lv.code+':'+st.u.n+'">خلصته ✅</button></div></div>'
-    : '<div class="card next-card"><h2 style="margin:0 0 6px">خلّصت المسار كله 🎉</h2><p class="small muted">كل الوحدات الجاهزة خلصت. من المينيو تقدر تفتح IELTS والراديو والكتابة وتفضل تتدرب.</p></div>';
+    : (soon
+        ? '<div class="card next-card"><div class="wrap" style="justify-content:space-between"><span class="chip soft-chip">خطوتك الجاية</span><span class="chip">'+soon.code+'</span></div>'
+          +'<h2 style="margin:8px 0 2px">وحدات '+soon.code+' لسه بتتجهز</h2>'
+          +'<p class="small muted">انت خلّصت كل الوحدات المتاحة. وحدات '+soon.code+' هتنزل هنا أول ما تجهز — لحد ساعتها راجع أي وحدة خلصتها أو اتدرب في الأدوات.</p>'
+          +'<div class="wrap" style="margin-top:12px"><button class="btn primary" data-go="lessons">كل الوحدات</button><button class="btn soft" data-go="speak">اتدرب كلام</button></div></div>'
+        : '<div class="card next-card"><h2 style="margin:0 0 6px">خلّصت المسار كله 🎉</h2><p class="small muted">كل الوحدات الجاهزة خلصت. من المينيو تقدر تفتح IELTS والراديو والكتابة وتفضل تتدرب.</p></div>');
 
   $('#sc-home').innerHTML=
     '<div class="hero2">'
@@ -2377,6 +2427,7 @@ function renderHome(){
     +'<div class="sec-h"><b>أدوات</b><span class="small muted">من المينيو كمان</span></div>'
     +'<div class="tools">'
       +'<button class="tool" data-go="speak"><i>🎧</i>اتكلم</button>'
+      +'<button class="tool" data-go="lessons"><i>📚</i>كل الوحدات</button>'
       +'<button class="tool" data-go="words"><i>🗂️</i>الكلمات</button>'
       +'<button class="tool" data-go="write"><i>✍️</i>اكتب</button>'
       +'<button class="tool" data-go="exams"><i>📻</i>IELTS</button>'
@@ -2419,7 +2470,8 @@ function renderPath(){
   $('#sc-path').innerHTML=
     '<h1 class="page-h">مساري</h1>'
     +'<p class="small muted" style="margin-bottom:12px">خطة واحدة واضحة: وحدة ورا وحدة، ومفيش حاجة مفتوحة قبل وقتها. ابدأ من '+planStart()+' لحد B2.</p>'
-    +'<button class="btn soft sm" data-go="level" style="margin-bottom:14px">🎯 عيد اختبار تحديد المستوى</button>'
+    +'<div class="wrap" style="margin-bottom:14px"><button class="btn soft sm" data-go="level">🎯 عيد اختبار تحديد المستوى</button>'
+    +'<button class="btn soft sm" data-go="lessons">📚 كل الوحدات</button></div>'
     +body;
 }
 
@@ -2449,10 +2501,8 @@ function renderLevel(){
       +'<button class="btn soft" data-retake="1">أعد الاختبار</button></div></div>'
       +'<div class="sec-h"><b>مهمة الكلام (فيديو)</b><span class="small muted">دقيقة واحدة</span></div>'
       +'<div class="card"><p class="small">اختار موضوع، اتكلم دقيقة من غير قراية، وسجّل نفسك.</p>'
-      +'<div class="wrap" style="margin-top:10px"><button class="btn sm soft" data-vt="rec">🎥 سجّل نفسك</button>'
-      +'<button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
-      +'<div id="vt-live" style="margin-top:10px"></div>'
-      +(vt.url?'<video controls src="'+vt.url+'" style="width:100%;border-radius:12px;margin-top:10px"></video><div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="mawqif-level.webm" href="'+vt.url+'">⬇️ نزّل التسجيل</a></div>':'')
+      +vtWidgetHtml()
+      +'<div class="wrap" style="margin-top:12px"><button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'</div>';
     return;
   }
@@ -2679,20 +2729,20 @@ function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').r
 
 /* ---- audio recorder ---- */
 async function lzRecToggle(){
-  if(LZ.recording){ try{ LZ.rec.stop(); }catch(e){} return; }
+  if(LZ.recording){ try{ LZ.rec.stop(); }catch(e){} if(LZ.stream){ try{ LZ.stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} LZ.stream=null; } return; }
   if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
   try{ LZ.stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){ toast('اسمح بالوصول للميكروفون من إعدادات المتصفح'); return; }
   LZ.chunks=[]; const mr=new MediaRecorder(LZ.stream);
   mr.ondataavailable=function(e){ if(e.data.size) LZ.chunks.push(e.data); };
   mr.onstop=function(){
-    (LZ.stream.getTracks()||[]).forEach(function(t){ t.stop(); });
-    LZ.stream=null;
+    if(LZ.stream){ (LZ.stream.getTracks()||[]).forEach(function(t){ t.stop(); }); }
+    LZ.stream=null; LZ.rec=null;
     if(LZ.url) URL.revokeObjectURL(LZ.url);
     LZ.url=URL.createObjectURL(new Blob(LZ.chunks,{type:'audio/webm'}));
     LZ.recording=false; renderLesson();
   };
-  LZ.rec=mr; mr.start(); LZ.recording=true; renderLesson();
+  LZ.rec=mr; mr.start(250); LZ.recording=true; renderLesson();
 }
 
 /* ---- clicks ---- */
@@ -2813,10 +2863,8 @@ function renderLevel(){
       +'<div class="vt-topic"><b dir="ltr">1. Talk about your normal day.</b><span class="small muted">يومك من الصبح للليل: بتصحى امتى، بتعمل إيه، وبتنام امتى.</span></div>'
       +'<div class="vt-topic"><b dir="ltr">2. Describe your hometown.</b><span class="small muted">بلدك: كبيرة ولا صغيرة، وإيه أكتر حاجة بتحبها فيها.</span></div>'
       +'<div class="vt-topic"><b dir="ltr">3. What do you do for work?</b><span class="small muted">شغلك أو دراستك، وإيه أصعب حاجة فيها.</span></div>'
-      +'<div class="wrap" style="margin-top:10px"><button class="btn sm soft" data-vt="rec">🎥 سجّل نفسك</button>'
-      +'<button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
-      +'<div id="vt-live" style="margin-top:10px"></div>'
-      +(vt.url?'<video controls src="'+vt.url+'" style="width:100%;border-radius:12px;margin-top:10px"></video><div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="mawqif-level.webm" href="'+vt.url+'">⬇️ نزّل التسجيل</a></div>':'')
+      +vtWidgetHtml()
+      +'<div class="wrap" style="margin-top:12px"><button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'</div>';
     return;
   }
@@ -2888,6 +2936,17 @@ function pick(arr){
   if(!Array.isArray(arr)||!arr.length) return '';
   return arr[Math.floor(Math.random()*arr.length)];
 }
+
+
+/* ---- microphone cleanup: never keep the mic open ---- */
+function stopStream(s){ if(!s) return null; try{ s.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} return null; }
+function releaseMics(){
+  try{ if(typeof spk!=='undefined'&&spk){ if(spk.rec&&spk.rec.state!=='inactive'){ try{ spk.rec.stop(); }catch(e){} } spk.stream=stopStream(spk.stream); } }catch(e){}
+  try{ if(typeof vt!=='undefined'&&vt){ if(vt.rec&&vt.rec.state!=='inactive'){ try{ vt.rec.stop(); }catch(e){} } vt.stream=stopStream(vt.stream); } }catch(e){}
+  try{ if(typeof LZ!=='undefined'&&LZ){ if(LZ.rec&&LZ.rec.state!=='inactive'){ try{ LZ.rec.stop(); }catch(e){} } LZ.stream=stopStream(LZ.stream); } }catch(e){}
+}
+document.addEventListener('visibilitychange',function(){ if(document.hidden) releaseMics(); });
+window.addEventListener('pagehide',releaseMics);
 </script>
 <script>
 document.getElementById('theme-btn').onclick=function(){
@@ -2898,4 +2957,4 @@ document.getElementById('theme-btn').onclick=function(){
 if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('nour:theme')); document.getElementById('theme-btn').textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }catch(e){} }
 </script>
 </body>
-</html>
+    </html>
