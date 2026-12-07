@@ -108,7 +108,7 @@
         level: (vt && vt.lv) || S.level, data: b64
       });
       var x = new XMLHttpRequest();
-      x.open('POST', EXEC, true);
+x.timeout = 240000;       x.open('POST', EXEC, true);
       x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
       x.onload = function () {
         var r = null;
