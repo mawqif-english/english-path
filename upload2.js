@@ -55,7 +55,7 @@
 
   function fail(btn, s, msg) {
     busy = false;
-    if (btn) { btn.disabled = false; btn.textContent = 'شوف البلان'; }
+    if (btn) { btn.disabled = false; }
     if (s) s.innerHTML = '<div class="small" style="margin-top:8px;color:#b3261e">' + (msg || 'مش عارف أكمّل دلوقتي. جرّب تسجّل تاني.') + '</div>';
     signal('failed');
   }
