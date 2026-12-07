@@ -2696,6 +2696,7 @@ function unitOf(code,n){
   return u?{lv:lv,u:u}:null;
 }
 function startLesson(code,n){
+  if(typeof planUnlocked==='function' && !planUnlocked()){ toast('خطتك بتتبني بعد ما ترفع فيديو لنفسك. ابدأ من مهمة الكلام.'); go('level'); return; }
   const d=unitOf(code,n); if(!d){ toast('الوحدة مش موجودة'); return; }
   LZ={lv:d.lv,u:d.u,stage:0,q:0,ok:0,answered:false,rec:null,chunks:[],url:null,recording:false,done:false};
   S.level=code; S.lastUnit=code+'-u'+n; save();
@@ -3026,4 +3027,4 @@ document.getElementById('theme-btn').onclick=function(){
 if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('nour:theme')); document.getElementById('theme-btn').textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }catch(e){} }
 </script>
 </body>
-  </html>
+</html>
