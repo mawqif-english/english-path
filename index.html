@@ -1029,6 +1029,10 @@ function pickVoice(lang){
 }
 /* ---- audio: real recordings when present, browser TTS as fallback ---- */
 const AUDIO_BASE='audio/';
+/* صوت العربي: ملفات العربي لسه مش موجودة. أول ما تتسجل وتتنزّل، ضيف الـid بتاعها
+   في AR_AUDIO_IDS وساعتها بس هتتطلب الملفات. لحد ما ده يحصل العربي بيتكلم بصوت
+   الجهاز (ar-EG) من غير أي طلب ملف. */
+const AR_AUDIO_IDS=new Set();
 const AUDIO_MISSING={};
 let CUR_AUDIO=null;
 function vhash(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return (h>>>0).toString(16).padStart(8,'0'); }
@@ -1041,11 +1045,16 @@ function voiceId(text){
   return lang+'-'+vhash(lang+'|'+t);
 }
 function stopAudio(){ if(CUR_AUDIO){ try{ CUR_AUDIO.pause(); CUR_AUDIO.currentTime=0; }catch(e){} CUR_AUDIO=null; } }
+function stopSpeech(){ try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){} }
 function playLine(text, onFail){
   const id=voiceId(text);
+  const isAr=id.slice(0,3)==='ar-';
+  /* العربي: مفيش ملفات لسه، فمنعملش طلب 404 ونروح على صوت الجهاز */
+  if(isAr && !AR_AUDIO_IDS.has(id)){ onFail(); return; }
   if(AUDIO_MISSING[id]){ onFail(); return; }
   try{
     stopAudio();
+    stopSpeech();
     const a=new Audio(AUDIO_BASE+id+'.ogg');
     CUR_AUDIO=a;
     let failed=false;
@@ -1062,14 +1071,27 @@ function speak(text, lang){
   if(!S.sound || !text) return;
   playLine(text, function(){ browserSay(text); });
 }
+function arVoice(){
+  if(!VOICES.length) loadVoices();
+  return VOICES.find(v=>/^ar/i.test(v.lang||'')) || null;
+}
 function browserSay(text){
   if(!S.sound || !window.speechSynthesis || !text) return;
   try{
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g,''));
-    const isAr=/[\u0600-\u06FF]/.test(text);
-    u.lang=isAr?'ar-EG':'en-US';
-    const v=pickVoice(u.lang); if(v) u.voice=v;
+    const clean=cleanLine(text);
+    if(!clean) return;
+    const isAr=/[\u0600-\u06FF]/.test(clean);
+    const u=new SpeechSynthesisUtterance(clean);
+    if(isAr){
+      /* العربي بصوت عربي بس. لو الجهاز مفيهوش صوت عربي، مننطقهوش بصوت إنجليزي. */
+      const v=arVoice();
+      if(!v) return;
+      u.voice=v; u.lang=v.lang||'ar-EG';
+    } else {
+      u.lang='en-US';
+      const v=pickVoice('en-US'); if(v) u.voice=v;
+    }
     const c=coach();
     u.rate=isAr?c.rate:c.rate*0.96; u.pitch=c.pitch;
     speechSynthesis.speak(u);
@@ -1166,6 +1188,8 @@ function toast(msg){
 const SCREENS=['home','talk','speak','lessons','words','write','exams','me'];
 function go(id){
   releaseMics();
+  stopSpeech();
+  stopAudio();
   document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
   const t=$('#sc-'+id); if(t) t.classList.add('active');
   $$('.nav button').forEach(b=>b.classList.toggle('active', b.dataset.go===id));
@@ -2065,6 +2089,7 @@ function ttsPassageFallback(p){
 }
 async function startRec(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  stopSpeech(); stopAudio();
   spk.said=''; spk.score=null;
   if(navigator.mediaDevices&&window.MediaRecorder){
     try{
@@ -2159,6 +2184,7 @@ function vtPaint(rec){
 }
 async function vtStart(btn){
   if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  stopSpeech(); stopAudio();
   try{ vt.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:360,facingMode:'user'},audio:true}); }
   catch(e){ toast('مش قادر أوصل للكاميرا أو الميكروفون. اسمح بالوصول من إعدادات المتصفح.'); return; }
   vt.chunks=[]; const mr=new MediaRecorder(vt.stream);
@@ -2751,6 +2777,7 @@ function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').r
 async function lzRecToggle(){
   if(LZ.recording){ try{ LZ.rec.stop(); }catch(e){} if(LZ.stream){ try{ LZ.stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} LZ.stream=null; } return; }
   if(!navigator.mediaDevices||!window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  stopSpeech(); stopAudio();
   try{ LZ.stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){ toast('اسمح بالوصول للميكروفون من إعدادات المتصفح'); return; }
   LZ.chunks=[]; const mr=new MediaRecorder(LZ.stream);
@@ -2964,8 +2991,8 @@ function releaseMics(){
   try{ if(typeof vt!=='undefined'&&vt){ if(vt.rec&&vt.rec.state!=='inactive'){ try{ vt.rec.stop(); }catch(e){} } vt.stream=stopStream(vt.stream); } }catch(e){}
   try{ if(typeof LZ!=='undefined'&&LZ){ if(LZ.rec&&LZ.rec.state!=='inactive'){ try{ LZ.rec.stop(); }catch(e){} } LZ.stream=stopStream(LZ.stream); } }catch(e){}
 }
-document.addEventListener('visibilitychange',function(){ if(document.hidden) releaseMics(); });
-window.addEventListener('pagehide',releaseMics);
+document.addEventListener('visibilitychange',function(){ if(document.hidden){ releaseMics(); stopSpeech(); } });
+window.addEventListener('pagehide',function(){ releaseMics(); stopSpeech(); });
 </script>
 <script>
 document.getElementById('theme-btn').onclick=function(){
@@ -2977,4 +3004,4 @@ if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.th
 </script>
 <script src="upload.js?v=1"></script>
 </body>
-</html>
+    </html>
