@@ -2122,7 +2122,6 @@ function renderLevelTest(lvCode){
         <li>اختار موضوع من آخر وحدتين درستهم.</li>
         <li>اتكلم دقيقة واحدة بالإنجليزي من غير قراءة.</li>
         <li>سجّل نفسك من هنا، واسمعه قبل ما تبعته.</li>
-        <li>نزّل التسجيل، ارفعه في الفورم، وبعدها علّم إنك بعت.</li>
       </ol>
     </div>
     <div class="wrap" style="margin-top:12px">
@@ -2136,7 +2135,6 @@ function renderLevelTest(lvCode){
       <video controls src="${vt.url}" style="width:100%;border-radius:12px;margin-top:8px"></video>
       <div class="wrap" style="margin-top:8px"><a class="btn soft sm" download="mawqif-task-${lv.code}.webm" href="${vt.url}">⬇️ نزّل التسجيل</a></div>
     </div>`:''}
-    <p class="small muted" style="margin-top:10px">محتاج تكون داخل بحساب جوجل عشان ترفع الملف، والملفات بتوصل على درايف صاحب التطبيق. أقصى حجم للملف جيجا واحدة (كافي لفيديو ٥٠٠ ميجا).</p>
   </div>`;
 }
 async function vtStart(){
@@ -2450,7 +2448,7 @@ function renderLevel(){
       +'<div class="wrap" style="margin-top:12px"><button class="btn primary" data-plan="'+lvl+'">امشي على الخطة دي</button>'
       +'<button class="btn soft" data-retake="1">أعد الاختبار</button></div></div>'
       +'<div class="sec-h"><b>مهمة الكلام (فيديو)</b><span class="small muted">دقيقة واحدة</span></div>'
-      +'<div class="card"><p class="small">اختار موضوع، اتكلم دقيقة من غير قراية، وسجّل نفسك. بعدها نزّل الفيديو وارفعه في الفورم مع مستواك.</p>'
+      +'<div class="card"><p class="small">اختار موضوع، اتكلم دقيقة من غير قراية، وسجّل نفسك.</p>'
       +'<div class="wrap" style="margin-top:10px"><button class="btn sm soft" data-vt="rec">🎥 سجّل نفسك</button>'
       +'<button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'<div id="vt-live" style="margin-top:10px"></div>'
@@ -2815,7 +2813,6 @@ function renderLevel(){
       +'<div class="vt-topic"><b dir="ltr">1. Talk about your normal day.</b><span class="small muted">يومك من الصبح للليل: بتصحى امتى، بتعمل إيه، وبتنام امتى.</span></div>'
       +'<div class="vt-topic"><b dir="ltr">2. Describe your hometown.</b><span class="small muted">بلدك: كبيرة ولا صغيرة، وإيه أكتر حاجة بتحبها فيها.</span></div>'
       +'<div class="vt-topic"><b dir="ltr">3. What do you do for work?</b><span class="small muted">شغلك أو دراستك، وإيه أصعب حاجة فيها.</span></div>'
-      +'<p class="small muted" style="margin-top:8px">التسجيل بيتم من هنا، وبعدها بتنزّله وترفعه في الفورم (بيروح على الدرايف) — نفس مسار مهام المستويات.</p>'
       +'<div class="wrap" style="margin-top:10px"><button class="btn sm soft" data-vt="rec">🎥 سجّل نفسك</button>'
       +'<button class="btn sm soft" data-vt="form">📤 افتح الفورم</button></div>'
       +'<div id="vt-live" style="margin-top:10px"></div>'
