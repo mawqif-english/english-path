@@ -1188,7 +1188,7 @@ function toast(msg){
 
 /* ---------- router ---------- */
 const SCREENS=['home','talk','speak','lessons','words','write','exams','me'];
-function go(id){
+function go(id,opts){
   releaseMics();
   stopSpeech();
   stopAudio();
@@ -1204,7 +1204,13 @@ function go(id){
   if(id==='write') renderWrite();
   if(id==='exams') renderExams();
   if(id==='me') renderMe();
+  try{ if(!(opts&&opts.silent)) history.pushState({sc:id},'','#'+id); }catch(e){}
 }
+window.addEventListener('popstate',function(e){
+  let id=(e.state&&e.state.sc)||((location.hash||'').replace('#',''))||'home';
+  if(!document.getElementById('sc-'+id)) id='home';
+  go(id,{silent:true});
+});
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]'); if(g){ go(g.dataset.go); }
 });
@@ -1617,6 +1623,11 @@ function finishTalk(){
   paintChat();
   toast('جلسة حلوة. <b>+1</b> في الستريك');
   bumpStreak();
+  try{
+    const h=(location.hash||'').replace('#','');
+    if(h&&document.getElementById('sc-'+h)&&h!=='onboard'){ go(h,{silent:true}); history.replaceState({sc:h},'','#'+h); }
+    else { history.replaceState({sc:'home'},'',location.pathname+location.search); }
+  }catch(e){}
 }
 function bumpStreak(){
   const today=todayKey();
@@ -3028,4 +3039,4 @@ document.getElementById('theme-btn').onclick=function(){
 if(localStorage.getItem('nour:theme')){ try{ document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('nour:theme')); document.getElementById('theme-btn').textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }catch(e){} }
 </script>
 </body>
-</html>
+            </html>
