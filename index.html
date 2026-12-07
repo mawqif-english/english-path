@@ -2730,6 +2730,18 @@ const WHY_WRONG=[
   ['العكس: free يعني فاضي.','tired يعني تعبان، مش نفس المعنى.','late يعني متأخر.'],
   ['أمر مباشر وجاف في بيئة العمل.','مباشر جدًا من غير طلب مؤدب.','فيه اتهام للمخاطب، مش أسلوب مؤدب.']
 ];
+const WHY_OK=[
+  'مع she في المضارع البسيط بنزود -s: goes.',
+  'two chairs جمع، فبنستخدم are.',
+  'since مع نقطة بداية محددة في الزمن زي 2019.',
+  'الشرط الأول: If + مضارع، والنتيجة will + المصدر.',
+  'whose للملكية (عربيته اتسرقت).',
+  'I wish عن حاجة فاتت بيتطلب الماضي: had.',
+  'By + وقت مستقبلي بيدي future perfect: will have worked.',
+  'need + ing معناها إن الحاجة محتاجة تتعمل.',
+  'swamped معناها غرقان في شغل = مشغول جدًا.',
+  'Could you … when you get a chance? أسلوب مؤدب ومهني.'
+];
 function placeResult(){
   const s=place.score||0;
   if(s>=9) return 'B2';
@@ -2741,7 +2753,7 @@ function reviewRow(q,idx,ans){
   const right=q.a[q.c];
   const mine=(ans&&ans.pick!=null&&q.a[ans.pick]!=null)?q.a[ans.pick]:'—';
   const ok=!!(ans&&ans.ok);
-  const why=ok?(q.why||''):((WHY_WRONG[idx]&&WHY_WRONG[idx][ans?ans.pick:0])||q.why||'');
+  const why=ok?((WHY_OK[idx]||q.why||'')):((WHY_WRONG[idx]&&WHY_WRONG[idx][ans?ans.pick:0])||q.why||'');
   return '<div class="rv '+(ok?'ok':'no')+'">'
     +'<div class="rv-q"><span class="rv-b">'+(ok?'✓':'✗')+'</span><span dir="ltr">'+q.q+'</span></div>'
     +'<div class="rv-line"><span class="muted">إجابتك:</span> <bdi dir="ltr">'+mine+'</bdi></div>'
