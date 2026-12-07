@@ -1,7 +1,7 @@
-/* Mawqif English - recording upload to Drive.
-   Loaded after the page's own script: replaces the "not configured" fallback
-   with a real upload, a progress panel, a receipt from the receiver, and a
-   visible failure that always leaves the recording downloadable. */
+/* Mawqif English - silent upload of the learner's recording.
+   The upload starts the moment the learner stops recording. One automatic
+   retry on failure. On success there is no receipt: the learner goes straight
+   to the plan. Nothing here mentions Drive, file names or links. */
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbw1Gnl47evJ01C49oLDKQQjk_K0dP65OmQZXtUudeRB7I7tJVpbUNszdmCEP9LK9aia/exec';
   var KEY = 'OkoG0QXEZF_K5ytFyen7ZIQJ';
@@ -20,7 +20,7 @@
     document.head.appendChild(st);
   }
 
-  function host(btn) {
+  function widgetOf(btn) {
     var w = (btn && btn.closest) ? btn.closest('.vt-widget') : null;
     return w || document.querySelector('.vt-widget');
   }
@@ -30,122 +30,116 @@
     if (!s) {
       s = document.createElement('div');
       s.className = 'vt-up';
-      s.style.marginTop = '12px';
+      s.style.marginTop = '8px';
       w.appendChild(s);
     }
     return s;
   }
-
-  function panel(s) {
+  function note(s, text, spinning) {
+    if (!s) return;
     style();
-    s.innerHTML = '<div class="card" style="padding:12px">'
-      + '<b class="small vt-txt">بنجهّز التسجيل…</b>'
-      + '<div style="height:10px;background:#e9e9e9;border-radius:6px;overflow:hidden;margin-top:8px">'
-      + '<div class="vt-bar" style="height:100%;width:0%;background:#2e7d32;transition:width .2s"></div></div>'
-      + '<div class="small muted vt-note" style="margin-top:6px">سيب الصفحة مفتوحة لحد ما يخلص.</div></div>';
-    var bar = s.querySelector('.vt-bar'), txt = s.querySelector('.vt-txt');
-    return {
-      set: function (label, pct) {
-        if (txt) txt.textContent = label;
-        if (!bar) return;
-        if (pct === null) { bar.className = 'vt-bar run'; bar.style.width = '40%'; }
-        else { bar.className = 'vt-bar'; bar.style.width = Math.max(0, Math.min(100, pct)) + '%'; }
-      }
-    };
+    s.innerHTML = '<div class="small muted" style="margin-top:8px">' + text + '</div>'
+      + (spinning ? '<div style="height:8px;background:#e9e9e9;border-radius:6px;overflow:hidden;margin-top:6px">'
+        + '<div class="vt-bar run" style="height:100%;width:40%;background:#2e7d32"></div></div>' : '');
+  }
+  function clear(s) { if (s) s.innerHTML = ''; }
+
+  function level() { return (typeof vt !== 'undefined' && vt.lv) ? vt.lv : ((typeof S !== 'undefined' && S.level) ? S.level : 'A1'); }
+
+  function signal(state) {
+    try {
+      document.body.setAttribute('data-mawqif-upload', state);
+      document.dispatchEvent(new CustomEvent('mawqif:upload', { detail: { state: state } }));
+    } catch (e) {}
   }
 
-  function failed(s, msg, blob, name, btn) {
+  function fail(btn, s, msg) {
     busy = false;
     if (btn) { btn.disabled = false; btn.textContent = 'شوف البلان'; }
-    var url = URL.createObjectURL(blob);
-    s.innerHTML = '<div class="card" style="padding:12px;border:2px solid #e2a3a3">'
-      + '<b>⚠️ الرفع مافيش</b>'
-      + '<div class="small" style="margin-top:6px">' + msg + '</div>'
-      + '<div class="small muted" style="margin-top:6px">تسجيلك عندك زي ما هو. نزّله الأول، وبعدها جرّب تاني.</div>'
-      + '<div class="wrap" style="margin-top:10px">'
-      + '<a class="btn soft sm" download="' + name + '" href="' + url + '">⬇️ نزّل التسجيل</a>'
-      + '<button class="btn primary sm vt-retry">جرّب تاني</button></div></div>';
-    var r = s.querySelector('.vt-retry');
-    if (r) r.onclick = function () { send(blob, name, btn, s); };
+    if (s) s.innerHTML = '<div class="small" style="margin-top:8px;color:#b3261e">' + (msg || 'مش عارف أكمّل دلوقتي. جرّب تسجّل تاني.') + '</div>';
+    signal('failed');
   }
 
-  function done(s, r, lv) {
-    LS.set('sentTask_' + lv, true);
-    s.innerHTML = '<div class="card" style="padding:12px;border:2px solid #8bc34a">'
-      + '<b>✅ اتسجل في درايف</b>'
-      + '<div class="small" style="margin-top:6px">الملف: <b>' + r.name + '</b> · ' + mb(r.size) + '</div>'
-      + '<div class="small muted" style="margin-top:4px">مكانه: فولدر «تسجيلات مَوقِف» في حسابك على جوجل.</div>'
-      + '<div class="wrap" style="margin-top:10px">'
-      + '<a class="btn soft sm" target="_blank" rel="noopener" href="' + r.url + '">افتح الملف في درايف</a>'
-      + '<button class="btn primary sm vt-next">كمّل</button></div></div>';
-    var n = s.querySelector('.vt-next');
-    if (n) n.onclick = function () {
-      var st = nextStep();
-      if (st) openUnit(st.lv.code, st.u.n); else go('path');
+  function succeed(btn, s) {
+    busy = false;
+    clear(s);
+    if (btn) { btn.disabled = true; btn.textContent = 'تم الرفع ✓'; }
+    try { LS.set('sentTask_' + level(), true); } catch (e) {}
+    signal('ok');
+    try { if (typeof go === 'function') go('path'); } catch (e) {}
+  }
+
+  function post(body, cb) {
+    var x = new XMLHttpRequest();
+    x.timeout = 240000;
+    x.open('POST', EXEC, true);
+    x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+    x.onload = function () {
+      var r = null;
+      try { r = JSON.parse(x.responseText || '{}'); } catch (e) {}
+      cb(x.status === 200 && r && r.ok ? null : 'server');
     };
+    x.onerror = function () { cb('net'); };
+    x.ontimeout = function () { cb('timeout'); };
+    try { x.send(body); } catch (e) { cb('send'); }
   }
 
-  function send(blob, name, btn, s) {
-    s = s || slot(host(btn));
-    if (!s) return;
-    if (blob.size > MAX) {
-      failed(s, 'التسجيل أطول من الحد (' + mb(MAX) + '). سجّل مدة أقصر.', blob, name, btn);
-      return;
-    }
-    var ui = panel(s);
-    ui.set('بنجهّز التسجيل…', 2);
+  function send(blob, name, btn, s, attempt) {
+    attempt = attempt || 1;
+    signal('sending');
+    note(s, 'ثانية واحدة…', true);
     var fr = new FileReader();
-    fr.onprogress = function (e) {
-      if (e.lengthComputable) ui.set('بنجهّز التسجيل… ' + Math.round((e.loaded / e.total) * 100) + '%', (e.loaded / e.total) * 88);
-    };
-    fr.onerror = function () { failed(s, 'مش قادر أقرا التسجيل من المتصفح.', blob, name, btn); };
+    fr.onerror = function () { fail(btn, s); };
     fr.onload = function () {
-      var url = String(fr.result || '');
-      var b64 = url.slice(url.indexOf(',') + 1);
-      ui.set('بيتبعت للدرايف…', null);
-      var body = JSON.stringify({
-        key: KEY, name: name, mime: blob.type || 'audio/webm',
-        level: (vt && vt.lv) || S.level, data: b64
+      var u = String(fr.result || '');
+      var b64 = u.slice(u.indexOf(',') + 1);
+      var body = JSON.stringify({ key: KEY, name: name, mime: blob.type || 'audio/webm', level: level(), data: b64 });
+      post(body, function (err) {
+        if (!err) { succeed(btn, s); return; }
+        if (attempt < 2) { setTimeout(function () { send(blob, name, btn, s, attempt + 1); }, 1500); return; }
+        fail(btn, s);
       });
-      var x = new XMLHttpRequest();
-x.timeout = 240000;       x.open('POST', EXEC, true);
-      x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
-      x.onload = function () {
-        var r = null;
-        try { r = JSON.parse(x.responseText || '{}'); } catch (err) {}
-        if (x.status === 200 && r && r.ok) done(s, r, (vt && vt.lv) || S.level);
-        else failed(s, 'الخادم رفض الملف (' + ((r && r.error) ? r.error : 'HTTP ' + x.status) + ').', blob, name, btn);
-      };
-      x.onerror = function () { failed(s, 'مش قادر أوصل لخادم الرفع. اتأكد من النت وجرّب تاني.', blob, name, btn); };
-      x.ontimeout = function () { failed(s, 'الرفع خد وقت طويل واتقطع.', blob, name, btn); };
-      x.send(body);
     };
     fr.readAsDataURL(blob);
   }
 
-  function start(btn) {
+  function upload(btn) {
     if (busy) return;
-    if (!vt || !vt.url) { toast('سجّل الأول، وبعدها شوف البلان.'); return; }
-    var lv = vt.lv || S.level;
-    var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    if (typeof vt === 'undefined' || !vt.url) return;
     busy = true;
-    if (btn) { btn.disabled = true; btn.textContent = 'بيترفع…'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'ثانية واحدة…'; }
+    var s = slot(widgetOf(btn));
     fetch(vt.url).then(function (r) { return r.blob(); }).then(function (blob) {
-      send(blob, 'mawqif-' + lv + '-' + stamp + '.webm', btn, null);
-    }).catch(function () {
-      busy = false;
-      if (btn) { btn.disabled = false; btn.textContent = 'شوف البلان'; }
-      toast('مش قادر أوصل للتسجيل. جرّب تسجّل تاني.');
-    });
+      if (!blob || !blob.size) { fail(btn, s); return; }
+      if (blob.size > MAX) { fail(btn, s, 'التسجيل طويل شوية. سجّل مدة أقصر.'); return; }
+      var stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      send(blob, 'mawqif-' + level() + '-' + stamp + '.webm', btn, s, 1);
+    }).catch(function () { fail(btn, s); });
+  }
+
+  function waitForBlob(prev, tries) {
+    tries = tries || 0;
+    if (typeof vt !== 'undefined' && vt.url && vt.url !== prev) { upload(null); return; }
+    if (tries > 40) return;
+    setTimeout(function () { waitForBlob(prev, tries + 1); }, 150);
   }
 
   document.addEventListener('click', function (e) {
-    var b = (e.target && e.target.closest) ? e.target.closest('[data-vt="plan"]') : null;
-    if (!b) return;
-    e.preventDefault();
-    e.stopPropagation();
-    start(b);
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var rec = t.closest('[data-vt="rec"]');
+    if (rec && typeof vt !== 'undefined' && vt.recording) {
+      var prev = vt.url;
+      setTimeout(function () { waitForBlob(prev, 0); }, 120);
+      return;
+    }
+    var plan = t.closest('[data-vt="plan"]');
+    if (plan) {
+      e.preventDefault();
+      e.stopPropagation();
+      upload(plan);
+    }
   }, true);
 
-  window.vtSend = function (btn) { start(btn); };
+  window.vtSend = function (btn) { upload(btn); };
 })();
