@@ -17,10 +17,18 @@
   function speeds(lv){ return LISTEN.ladder[lv]||[100]; }
   function stOf(id){ if(!ST.items[id]) ST.items[id]={ok:[0,0,0],step:0,due:''}; return ST.items[id]; }
   function passedCount(lv){ return itemsOf(lv).filter(function(i){ var s=ST.items[i.id]; return s&&s.step>=3; }).length; }
+  var FULL=['A1','A2','B1','B2','C1','C2'];
+  function startLv(){
+    try{ if(typeof planStart==='function') return planStart(); }catch(e){}
+    return 'A1';
+  }
   function levelUnlocked(lv){
-    var i=LISTEN.levels.indexOf(lv); if(i<=0) return true;
-    var prev=LISTEN.levels[i-1];
-    return passedCount(prev)>=4;
+    var i=FULL.indexOf(lv); if(i<0) return false;
+    var si=FULL.indexOf(startLv()); if(si<0) si=0;
+    if(i<=si) return true;                 /* نقطة البداية وكل اللي تحتها مفتوح */
+    if(i===0) return true;
+    var prev=LISTEN.levels[LISTEN.levels.indexOf(lv)-1];
+    return prev?passedCount(prev)>=4:false;
   }
   function itemLabel(it){ return it.t; }
 
