@@ -1,7 +1,7 @@
 /* ================= تدريب: إملاء / ترتيب كلمات / كتابة من المعنى =================
    بيستخدم الـ4 جُمل الجاهزة بتاعة كل وحدة، مش جُمل جديدة.
    العيّنة دلوقتي على وحدة واحدة بس: A1-1. */
-const DRILL_UNITS=['A1-1'];
+/* التدريب متاح في أي وحدة ليها جُمل (مش قائمة ثابتة) */
 const DRILL_TYPES=[['dict','✍️ إملاء'],['order','🔀 ترتيب كلمات'],['mean','💬 كتابة من المعنى']];
 const DRILL_N=4;
 
@@ -279,7 +279,7 @@ function speakSlow(text){
 /* زرار التدريب في كارت الوحدة (للعيّنة بس) */
 function drillButton(code,n){
   const key=code+'-'+n;
-  if(DRILL_UNITS.indexOf(key)<0) return '';
+  if(!drillSentences(code,n).length) return '';
   return '<button class="btn sm soft" data-drill-open="'+key+'">✍️ تدريب</button>';
 }
 document.addEventListener('click',function(e){
