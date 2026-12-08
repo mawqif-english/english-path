@@ -195,6 +195,13 @@
   wrapScreen('renderPath','#sc-path');
   wrapScreen('renderMe','#sc-me');
 
+  /* ---------- الخطة مش مقفولة على اللي حدد نقطة بدايته ---------- */
+  var _pu=window.planUnlocked;
+  window.planUnlocked=function(){
+    try{ if(LS.get('startDecided',false)||LS.get('planStart','')) return true; }catch(e){}
+    return _pu?_pu.apply(this,arguments):false;
+  };
+
   /* ---------- الأحداث ---------- */
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('[data-act="change-start"],[data-start-ask],[data-start-pick],[data-start-opt],[data-start-go]'):null;
