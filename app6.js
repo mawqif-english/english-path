@@ -124,7 +124,7 @@
       '<h1 class="page-h">اسمع</h1>'+
       '<p class="small muted" style="margin-bottom:12px">نص قصير تسمعه بسرعة تبدأ بطيئة وتزيد خطوة خطوة، وبعد كل سرعة أسئلة فهم. الملفات مسجّلة بصوت حقيقي، مش صوت الجهاز.</p>'+
       '<div class="wrap" style="margin-bottom:14px">'+
-        '<button class="btn sm primary">🐢 السرعة</button>'+
+        '<button class="btn sm primary" data-lspeed="1">🐢 السرعة</button>'+
         '<button class="btn sm soft" disabled>🎵 أغاني (قريب)</button>'+
       '</div>'+
       '<div class="card">'+
@@ -149,6 +149,8 @@
     renderList();
     var lvb=host.querySelectorAll('[data-lv]');
     for(var i=0;i<lvb.length;i++) lvb[i].onclick=function(){ ST.cur=this.getAttribute('data-lv'); saveST(); renderListen(); };
+    var spb=host.querySelector('[data-lspeed]');
+    if(spb) spb.onclick=function(){ var l=document.getElementById('ls-list'); if(l) l.scrollIntoView({behavior:'smooth',block:'start'}); if(typeof toast==='function') toast('اختار نص من القايمة وابدأ بأبطأ سرعة 🐢'); };
     var sb=host.querySelector('[data-act="start"]');
     if(sb) sb.onclick=function(){ V.session=queue(); V.idx=0; openItem(V.session[0]); };
   }
@@ -161,11 +163,11 @@
       var stateTxt=s.step>=3?'خلصته':(s.due&&s.due<=today()?'مستحق النهاردة':(s.step>0?'جاي على سرعة '+(sp[Math.min(s.step,2)]/100)+'×':'جديد'));
       return '<div class="row" style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)">'+
         '<div><b class="small">'+itemLabel(it)+'</b><div class="small muted">'+stateTxt+'</div></div>'+
-        '<div class="wrap">'+dots+' <button class="btn sm soft" data-open="'+it.id+'">افتح</button></div></div>';
+        '<div class="wrap">'+dots+' <button class="btn sm soft" data-lopen="'+it.id+'">افتح</button></div></div>';
     }).join('');
-    var bs=box.querySelectorAll('[data-open]');
+    var bs=box.querySelectorAll('[data-lopen]');
     for(var i=0;i<bs.length;i++) bs[i].onclick=function(){
-      var id=this.getAttribute('data-open');
+      var id=this.getAttribute('data-lopen');
       var it=LISTEN.items.filter(function(x){ return x.id===id; })[0];
       V.session=[it]; V.idx=0; openItem(it);
     };
