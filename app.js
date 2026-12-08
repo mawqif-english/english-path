@@ -676,7 +676,7 @@ function unitCard(lv,u){
       <p class="small muted">${u.aim||''}</p>
       ${u.listen&&u.listen.video?`<div class="vfac" data-v="${u.listen.video.id}" style="background-image:url(https://i.ytimg.com/vi/${u.listen.video.id}/hqdefault.jpg)"><div class="play"></div><div class="cap">${u.listen.video.t} · ${u.listen.video.len}</div></div>`:''}
       <div class="wrap" style="margin:8px 0">
-        <button class="btn sm" data-lv2="${lv.code}" data-n="${u.n}">افتح الدرس كامل</button>
+        <button class="btn sm" data-open="${lv.code}:${u.n}">افتح الدرس كامل</button>
         <button class="btn sm ${done?'soft':''}" data-done="${lv.code}-${u.n}">${done?'✓ خلصت':'علّم كخلصت'}</button>
       </div>
     </div></details>`;

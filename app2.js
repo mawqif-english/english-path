@@ -1,9 +1,9 @@
 /* ================= Nour v2 — guided experience ================= */
-const PLAN_ORDER=['A1','A2','B1','B2'];
+const PLAN_ORDER=['A1','A2','B1','B2','C1','C2'];
 /* ---- الخطة بتتبني بعد ما فيديو المستخدم يوصل الدرايف ويرجع الملف ---- */
 function planUnlocked(){
   try{
-    const lvs=['A1','A2','B1','B2','C1'];
+    const lvs=['A1','A2','B1','B2','C1','C2'];
     for(let i=0;i<lvs.length;i++){ if(LS.get('sentTask_'+lvs[i],false)) return true; }
   }catch(e){}
   return false;
@@ -175,7 +175,7 @@ function renderPath(){
   }).join('');
   $('#sc-path').innerHTML=
     '<h1 class="page-h">مساري</h1>'
-    +'<p class="small muted" style="margin-bottom:12px">خطة واحدة واضحة: وحدة ورا وحدة، ومفيش حاجة مفتوحة قبل وقتها. ابدأ من '+planStart()+' لحد B2.</p>'
+    +'<p class="small muted" style="margin-bottom:12px">خطة واحدة واضحة: وحدة ورا وحدة، ومفيش حاجة مفتوحة قبل وقتها. ابدأ من '+planStart()+' لحد '+((planLevels().slice(-1)[0]||{}).code||'C2')+'.</p>'
     +'<div class="wrap" style="margin-bottom:14px"><button class="btn soft sm" data-go="level">🎯 عيد اختبار تحديد المستوى</button>'
     +'<button class="btn soft sm" data-go="lessons">📚 كل الوحدات</button></div>'
     +body;
