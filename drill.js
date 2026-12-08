@@ -5,7 +5,7 @@ const DRILL_UNITS=['A1-1'];
 const DRILL_TYPES=[['dict','✍️ إملاء'],['order','🔀 ترتيب كلمات'],['mean','💬 كتابة من المعنى']];
 const DRILL_N=4;
 
-let DR={code:'',n:0,type:'dict',i:0,words:[],pool:[],picked:[],msg:'',res:null,checked:false,score:0,first:true};
+let DR={code:'',n:0,type:'dict',i:0,words:[],pool:[],picked:[],msg:'',res:null,checked:false,score:0,acc:[],first:true};
 
 function drillUnit(code,n){
   const lv=levelByCode(code);
@@ -37,7 +37,7 @@ function shuffle(a,seed){
 }
 
 function startDrill(code,n,type){
-  DR={code:code,n:n,type:type||'dict',i:0,words:[],pool:[],picked:[],msg:'',res:null,checked:false,score:0,first:true};
+  DR={code:code,n:n,type:type||'dict',i:0,words:[],pool:[],picked:[],msg:'',res:null,checked:false,score:0,acc:[],first:true};
   DR.sent=drillSentences(code,n);
   go('drill');
   drillLoad();
@@ -55,17 +55,23 @@ function drillLoad(){
   renderDrill();
 }
 function drillNext(){
+  if(DR.type==='dict'){
+    DR.acc.push(DR.words.filter(function(w){return w.ok===true;}).length);
+  } else {
+    DR.acc.push(DR.res==='ok'?1:0);
+  }
   if(DR.i+1>=DR.sent.length){ drillFinish(); return; }
   DR.i++; drillLoad();
 }
 function drillFinish(){
+  DR.score = DR.acc.reduce(function(a,b){return a+b;},0);
   const tot = DR.type==='dict'?drillWordsTotal(DR.code,DR.n):DR.sent.length;
   const prev=drillBest(DR.type);
   if(prev===null||DR.score>prev) LS.set(drillKey(DR.type),DR.score);
   renderDrill();
 }
 function drillTypeTab(t){
-  DR.type=t; DR.i=0; DR.score=0; drillLoad();
+  DR.type=t; DR.i=0; DR.score=0; DR.acc=[]; drillLoad();
 }
 
 function drillHeader(){
@@ -183,7 +189,7 @@ function wireDrill(){
       const a=b.dataset.drill;
       if(a==='back'){ go('lessons'); return; }
       if(a==='next'){ drillNext(); return; }
-      if(a==='again'){ DR.i=0; DR.score=0; drillLoad(); return; }
+      if(a==='again'){ DR.i=0; DR.score=0; DR.acc=[]; drillLoad(); return; }
       if(a==='play'){ const s=DR.sent[DR.i]; speak(s.en,'en'); return; }
       if(a==='slow'){ const s=DR.sent[DR.i]; speakSlow(s.en); return; }
       if(a==='check'){ drillCheck(); return; }
@@ -215,7 +221,6 @@ function drillCheckWord(i,fromEnter){
   const got=norm(w.got);
   if(!got) return;
   w.ok = (got===norm(w.want));
-  if(w.ok) DR.score++;
   if(el){
     el.className = w.ok?'dz ok':'dz no';
     el.disabled = true;
@@ -253,13 +258,11 @@ function drillCheck(){
   if(DR.type==='order'){
     const got=DR.picked.map(function(idx){return DR.pool[idx];}).join(' ');
     DR.res = norm(got)===norm(s.en)?'ok':'no';
-    if(DR.res==='ok') DR.score++;
     renderDrill(); return;
   }
   if(DR.type==='mean'){
     const el=$('#drill-in'); if(el) DR.got=el.value;
     DR.res = norm(DR.got||'')===norm(s.en)?'ok':'no';
-    if(DR.res==='ok') DR.score++;
     renderDrill(); return;
   }
 }
