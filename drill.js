@@ -116,7 +116,7 @@ function drillDictBody(s){
     +'<div class="dz-line" dir="ltr">'+cells+'</div>'
     +'<p class="small muted" style="margin-top:10px">'+esc(s.ar)+'</p>'
     +'</div>'
-    +(done?'<div class="card" style="margin-top:12px"><div class="wrap" style="justify-content:space-between;align-items:center">'
+    +(done?'<div class="card" id="dz-done" style="margin-top:12px"><div class="wrap" style="justify-content:space-between;align-items:center">'
       +'<b class="small">الجملة كاملة: <span dir="ltr">'+esc(s.en)+'</span></b>'
       +'<button class="btn primary sm" data-drill="next">'+(DR.i+1<DR.sent.length?'الجملة اللي بعدها →':'النتيجة →')+'</button></div></div>':'');
 }
@@ -201,7 +201,6 @@ function wireDrill(){
     const i=parseInt(inp.dataset.dz,10);
     inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); drillCheckWord(i,true); } };
     inp.onchange=function(){ DR.words[i].got=inp.value; drillCheckWord(i,false); };
-    inp.onblur=function(){ DR.words[i].got=inp.value; drillCheckWord(i,false); };
   });
   const mi=$('#drill-in');
   if(mi){
@@ -211,17 +210,39 @@ function wireDrill(){
 }
 function drillCheckWord(i,fromEnter){
   const w=DR.words[i]; if(!w||w.ok!==null) return;
-  if(fromEnter){ const el=document.querySelector('#sc-drill [data-dz="'+i+'"]'); if(el) w.got=el.value; }
+  const el=document.querySelector('#sc-drill [data-dz="'+i+'"]');
+  if(el) w.got=el.value;
   const got=norm(w.got);
   if(!got) return;
-  if(got===norm(w.want)){
-    w.ok=true; DR.score++; renderDrill(); focusNextBlank(i);
-  } else if(fromEnter){
-    w.ok=false; renderDrill();
-  } else {
-    /* لو خرج من الخانة ولسه غلط، نعلّمها غلط ونوري الصح */
-    w.ok=false; renderDrill();
+  w.ok = (got===norm(w.want));
+  if(w.ok) DR.score++;
+  if(el){
+    el.className = w.ok?'dz ok':'dz no';
+    el.disabled = true;
+    if(!w.ok){
+      const cell=el.parentNode;
+      if(cell&&!cell.querySelector('.dz-fix')){
+        const sp=document.createElement('span');
+        sp.className='dz-fix'; sp.setAttribute('dir','ltr'); sp.textContent=w.want;
+        cell.appendChild(sp);
+      }
+    }
   }
+  if(w.ok) focusNextBlank(i);
+  drillMaybeDone();
+}
+function drillMaybeDone(){
+  const done=DR.words.every(function(w){return w.ok!==null;});
+  if(!done) return;
+  const host=$('#sc-drill'); if(!host||document.getElementById('dz-done')) return;
+  const sent=DR.sent[DR.i];
+  const box=document.createElement('div');
+  box.id='dz-done'; box.className='card'; box.style.marginTop='12px';
+  box.innerHTML='<div class="wrap" style="justify-content:space-between;align-items:center">'
+    +'<b class="small">الجملة كاملة: <span dir="ltr">'+esc(sent.en)+'</span></b>'
+    +'<button class="btn primary sm" data-drill="next">'+(DR.i+1<DR.sent.length?'الجملة اللي بعدها →':'النتيجة →')+'</button></div>';
+  host.appendChild(box);
+  wireDrill();
 }
 function focusNextBlank(i){
   const nxt=document.querySelector('#sc-drill [data-dz="'+(i+1)+'"]');
