@@ -167,11 +167,11 @@ function drillResultBlock(s){
 }
 function drillDone(){
   const tot = DR.type==='dict'?drillWordsTotal(DR.code,DR.n):DR.sent.length;
-  const best = (typeof DR.prevBest==='number')?DR.prevBest:drillBest(DR.type);
+  const prev = (typeof DR.prevBest==='number')?DR.prevBest:null;
   return '<div class="card" style="text-align:center">'
     +'<div style="font-size:2rem">'+(DR.score>=tot?'🎉':DR.score>=Math.ceil(tot*0.7)?'👏':'💪')+'</div>'
     +'<h2 style="margin:6px 0">خلصت '+drillTypeName()+'</h2>'
-    +'<p class="small muted">نتيجتك: '+DR.score+' من '+tot+(best!==null?' · أحسن نتيجة قبل كده: '+best+'/'+tot:'')+'</p>'
+    +'<p class="small muted">نتيجتك: '+DR.score+' من '+tot+((prev!==null&&prev>DR.score)?' · أحسن نتيجة قبل كده: '+prev+'/'+tot:'')+'</p>'
     +'<div class="wrap" style="justify-content:center;margin-top:12px">'
     +'<button class="btn primary sm" data-drill="again">🔄 عيد</button>'
     +'<button class="btn soft sm" data-drill="back">رجوع للوحدات</button></div></div>';
