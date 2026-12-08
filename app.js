@@ -211,6 +211,7 @@ function go(id,opts){
   if(id==='write') renderWrite();
   if(id==='exams') renderExams();
   if(id==='me') renderMe();
+  if(id==='drill'&&typeof renderDrill==='function') renderDrill();
   try{ if(!(opts&&opts.silent)){ if(history.state&&history.state.sc===id) history.replaceState({sc:id},'','#'+id); else history.pushState({sc:id},'','#'+id); } }catch(e){}
 }
 document.addEventListener('mawqif:upload',function(e){
@@ -677,6 +678,7 @@ function unitCard(lv,u){
       ${u.listen&&u.listen.video?`<div class="vfac" data-v="${u.listen.video.id}" style="background-image:url(https://i.ytimg.com/vi/${u.listen.video.id}/hqdefault.jpg)"><div class="play"></div><div class="cap">${u.listen.video.t} · ${u.listen.video.len}</div></div>`:''}
       <div class="wrap" style="margin:8px 0">
         <button class="btn sm" data-open="${lv.code}:${u.n}">افتح الدرس كامل</button>
+        ${(typeof drillButton==='function')?drillButton(lv.code,u.n):''}
         <button class="btn sm ${done?'soft':''}" data-done="${lv.code}-${u.n}">${done?'✓ خلصت':'علّم كخلصت'}</button>
       </div>
     </div></details>`;

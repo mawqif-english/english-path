@@ -278,3 +278,16 @@ body.no-scroll{overflow:hidden}
 .rv-why{font-size:.86rem;color:var(--muted);margin-top:6px;background:var(--bg);border-radius:10px;padding:8px 10px}
 .vt-topic{background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:2px}
 .invite-card{border:2px solid var(--brand);background:linear-gradient(180deg,var(--brand-soft),var(--card) 60%);margin-bottom:14px}
+
+/* ---------- تدريب: إملاء / ترتيب / كتابة من المعنى ---------- */
+.dz-line{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;direction:ltr}
+.dz-cell{display:inline-flex;flex-direction:column;gap:3px}
+.dz{font:inherit;text-align:center;padding:9px 6px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-width:3.2rem}
+.dz:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.dz.ok{border-color:#2e7d32;background:rgba(46,125,50,.12);color:var(--ink)}
+.dz.no{border-color:#b3261e;background:rgba(179,38,30,.10);color:var(--ink)}
+.dz-fix{font-size:.7rem;color:#b3261e;text-align:center;direction:ltr}
+.chip-w{font:inherit;padding:9px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:transform .12s ease,background .12s ease}
+.chip-w:active{transform:scale(.96)}
+.chip-w.used{opacity:.32}
+.chip-w.picked{background:var(--brand-soft);border-color:var(--brand);font-weight:700}
