@@ -55,6 +55,7 @@ function drillLoad(){
   renderDrill();
 }
 function drillNext(){
+  if(DR.i>=DR.sent.length) return;
   if(DR.type==='dict'){
     DR.acc.push(DR.words.filter(function(w){return w.ok===true;}).length);
   } else {
@@ -65,9 +66,9 @@ function drillNext(){
 }
 function drillFinish(){
   DR.score = DR.acc.reduce(function(a,b){return a+b;},0);
-  const tot = DR.type==='dict'?drillWordsTotal(DR.code,DR.n):DR.sent.length;
-  const prev=drillBest(DR.type);
-  if(prev===null||DR.score>prev) LS.set(drillKey(DR.type),DR.score);
+  DR.prevBest = drillBest(DR.type);
+  if(DR.prevBest===null||DR.score>DR.prevBest) LS.set(drillKey(DR.type),DR.score);
+  DR.i = DR.sent.length;
   renderDrill();
 }
 function drillTypeTab(t){
@@ -166,7 +167,7 @@ function drillResultBlock(s){
 }
 function drillDone(){
   const tot = DR.type==='dict'?drillWordsTotal(DR.code,DR.n):DR.sent.length;
-  const best = drillBest(DR.type);
+  const best = (typeof DR.prevBest==='number')?DR.prevBest:drillBest(DR.type);
   return '<div class="card" style="text-align:center">'
     +'<div style="font-size:2rem">'+(DR.score>=tot?'🎉':DR.score>=Math.ceil(tot*0.7)?'👏':'💪')+'</div>'
     +'<h2 style="margin:6px 0">خلصت '+drillTypeName()+'</h2>'
