@@ -557,10 +557,10 @@ const GENERAL = [
 
 /* ============ TRACK 2: BUSINESS ENGLISH ============ */
 const BUSINESS = {
-  code:'BUS', name:'Business English · كورس منفصل', status:'partial',
+  code:'BUS', name:'Business English · كورس منفصل', status:'ready',
   goal:'كورس منهجي للإنجليزي في الشغل: اجتماعات، إيميلات، عروض، مقابلات، تفاوض. وحدات مرتّبة بشرح واستماع وشادوينج وتاسك واختبار.',
   weeks:'حسب المستوى اللي بتبدأ منه', hours:'3 – 4 ساعات في الأسبوع',
-  durationNote:'الوحدتين الأولى والتانية جاهزتين بالكامل. التلاتة الباقيين هيكلهم موجود ومكتوب إنهم لسه بيتجهزوا.',
+  durationNote:'الخمس وحدات جاهزة بالكامل: شرح، مفردات، جُمل بصوت، تاسك، واختبار.',
   must:[
     'تفتح اجتماع وتقفل، وتطلب توضيح، وتختلف بأدب.',
     'تكتب إيميل قصير فيه طلب وميعاد وإغلاق مهني.',
@@ -612,9 +612,315 @@ const BUSINESS = {
         {t:'mcq', q:'معنى loop in:', opts:['تضيف حد في المحادثة','تلغي الإيميل','ترسل مرفق'], a:0, why:'loop in = تضيف حد.'}
       ]
     },
-    {n:3, title:'العروض: اعرض شغلك في 3 دقايق', pending:true},
-    {n:4, title:'المقابلات: جاوب بجُمل محددة', pending:true},
-    {n:5, title:'التفاوض: ميعاد، سعر، نطاق شغل', pending:true}
+    {
+      "n": 3,
+      "title": "العروض: اعرض شغلك في 3 دقايق",
+      "aim": "تعرض شغلك في 3 دقايق قدام ناس، وتجاوب على أسئلتهم من غير ما تتلخبط.",
+      "grammar": [
+        {
+          "r": "افتتاحية العرض: <span class=\"en\">Today I'll show you…</span> / <span class=\"en\">In the next three minutes…</span>",
+          "e": "In the next three minutes I'll show you how we cut the waiting time."
+        },
+        {
+          "r": "الإشارة للشريحة: <span class=\"en\">As you can see…</span> / <span class=\"en\">This chart shows…</span>",
+          "e": "As you can see, the numbers went up in June."
+        },
+        {
+          "r": "قفل النقطة: <span class=\"en\">The main point is…</span>",
+          "e": "The main point is simple: we saved two hours a day."
+        }
+      ],
+      "vocab": [
+        [
+          "slide",
+          "شريحة"
+        ],
+        [
+          "chart",
+          "رسم بياني"
+        ],
+        [
+          "main point",
+          "النقطة الأساسية"
+        ],
+        [
+          "takeaway",
+          "اللي المفروض يخرجوا بيه"
+        ],
+        [
+          "move on",
+          "ننتقل للنقطة اللي بعدها"
+        ],
+        [
+          "wrap up",
+          "أقفل العرض"
+        ]
+      ],
+      "phrases": [
+        "<span class=\"en\">Today I'll show you three numbers.</span>",
+        "<span class=\"en\">As you can see on this slide…</span>",
+        "<span class=\"en\">The main point is simple: we saved time.</span>",
+        "<span class=\"en\">Any questions before I move on?</span>"
+      ],
+      "task": {
+        "title": "عرض 3 دقايق مسجّل",
+        "steps": [
+          "اكتب 3 نقاط بس، كل نقطة سطر واحد.",
+          "سجّل نفسك بتفتح، وتشير للشريحة، وتقفل النقطة.",
+          "اسمع وشيل أي جملة مش لازمة.",
+          "أعد التسجيل في 3 دقايق بالظبط."
+        ]
+      },
+      "quiz": [
+        {
+          "t": "mcq",
+          "q": "أهدى افتتاحية عرض:",
+          "opts": [
+            "Today I'll show you three numbers.",
+            "Listen to me now.",
+            "I will speak."
+          ],
+          "a": 0,
+          "why": "افتتاحية واضحة فيها وعد بالمحتوى."
+        },
+        {
+          "t": "mcq",
+          "q": "تشير للشريحة:",
+          "opts": [
+            "As you can see on this slide…",
+            "Look at this thing.",
+            "In the picture…"
+          ],
+          "a": 0,
+          "why": "as you can see هي الصيغة المتعارف عليها."
+        },
+        {
+          "t": "gap",
+          "q": "The main ___ is simple: we saved time.",
+          "a": [
+            "point"
+          ],
+          "why": "main point = النقطة الأساسية."
+        },
+        {
+          "t": "mcq",
+          "q": "تقفل النقطة وتنتقل:",
+          "opts": [
+            "Any questions before I move on?",
+            "Finished. Next.",
+            "Stop asking."
+          ],
+          "a": 0,
+          "why": "move on = ننتقل للنقطة اللي بعدها."
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "title": "المقابلات: جاوب بجُمل محددة",
+      "aim": "تجاوب في مقابلة شغل بجُمل قصيرة ومحددة، وتاخد وقتك في التفكير من غير صمت محرج.",
+      "grammar": [
+        {
+          "r": "الخبرة: <span class=\"en\">I have … years of experience in …</span>",
+          "e": "I have five years of experience in customer support."
+        },
+        {
+          "r": "الماضي مع نتيجة: <span class=\"en\">In my last job, I …</span>",
+          "e": "In my last job, I led a team of four."
+        },
+        {
+          "r": "تكسّب وقت بأدب: <span class=\"en\">That's a good question. Let me think for a second.</span>",
+          "e": "That's a good question. Let me think for a second."
+        }
+      ],
+      "vocab": [
+        [
+          "experience",
+          "خبرة"
+        ],
+        [
+          "strength",
+          "نقطة قوة"
+        ],
+        [
+          "role",
+          "الوظيفة/الدور"
+        ],
+        [
+          "team player",
+          "بيشتغل في فريق"
+        ],
+        [
+          "under pressure",
+          "تحت ضغط"
+        ],
+        [
+          "notice period",
+          "مدة الإخطار قبل ما تسيب شغلك"
+        ]
+      ],
+      "phrases": [
+        "<span class=\"en\">I have five years of experience in this field.</span>",
+        "<span class=\"en\">In my last job, I led a small team.</span>",
+        "<span class=\"en\">My biggest strength is staying calm under pressure.</span>",
+        "<span class=\"en\">Could you tell me more about the role?</span>"
+      ],
+      "task": {
+        "title": "3 أسئلة مقابلة مسجّلة",
+        "steps": [
+          "اكتب إجابة 3 أسئلة: عرّفني بنفسك، نقطة قوتك، ليه الشركة دي.",
+          "كل إجابة 4 جُمل بالظبط.",
+          "اسمع وشيل أي حشو.",
+          "أعد التسجيل وأنت واقف."
+        ]
+      },
+      "quiz": [
+        {
+          "t": "mcq",
+          "q": "أدق صيغة خبرة:",
+          "opts": [
+            "I have five years of experience in this field.",
+            "I am experience five years.",
+            "I have experience 5 years ago."
+          ],
+          "a": 0,
+          "why": "have + years of experience."
+        },
+        {
+          "t": "gap",
+          "q": "In my last job, I ___ a team of four.",
+          "a": [
+            "led"
+          ],
+          "why": "lead → led في الماضي."
+        },
+        {
+          "t": "mcq",
+          "q": "تكسّب وقت في المقابلة:",
+          "opts": [
+            "That's a good question. Let me think for a second.",
+            "Wait.",
+            "I don't know."
+          ],
+          "a": 0,
+          "why": "بتعترف بالسؤال وتاخد وقت بأدب."
+        },
+        {
+          "t": "mcq",
+          "q": "معنى notice period:",
+          "opts": [
+            "مدة الإخطار قبل ما تسيب شغلك",
+            "فترة التجربة",
+            "وقت الاستراحة"
+          ],
+          "a": 0,
+          "why": "notice period = مدة الإخطار."
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "title": "التفاوض: ميعاد، سعر، نطاق شغل",
+      "aim": "تتفق على ميعاد وسعر ونطاق شغل بجُمل واضحة، وتقول لأ من غير ما تخسر العلاقة.",
+      "grammar": [
+        {
+          "r": "الشرط العملي: <span class=\"en\">That works for me if …</span>",
+          "e": "That works for me if we start next week."
+        },
+        {
+          "r": "طلب مرن: <span class=\"en\">Could you do a bit better on …?</span>",
+          "e": "Could you do a bit better on the price?"
+        },
+        {
+          "r": "تثبيت الاتفاق: <span class=\"en\">Let's put it in writing.</span>",
+          "e": "Let's put the scope in writing before we start."
+        }
+      ],
+      "vocab": [
+        [
+          "scope",
+          "نطاق الشغل"
+        ],
+        [
+          "deadline",
+          "آخر ميعاد"
+        ],
+        [
+          "budget",
+          "الميزانية"
+        ],
+        [
+          "in writing",
+          "مكتوب"
+        ],
+        [
+          "meet in the middle",
+          "نقسّم الفرق"
+        ],
+        [
+          "walk away",
+          "تنسحب من الاتفاق"
+        ]
+      ],
+      "phrases": [
+        "<span class=\"en\">That works for me if we start next week.</span>",
+        "<span class=\"en\">Could you do a bit better on the price?</span>",
+        "<span class=\"en\">Let's put the scope in writing.</span>",
+        "<span class=\"en\">I think we're close. Let's meet in the middle.</span>"
+      ],
+      "task": {
+        "title": "مفاوضة 3 دقايق مسجّلة",
+        "steps": [
+          "حدد الميعاد والسعر والنطاق قبل ما تبدأ.",
+          "سجّل نفسك بتسأل وتحط شرط وتقفل الاتفاق.",
+          "اسمع وشوف فين كنت غامض.",
+          "أعد التسجيل بجُمل أقصر."
+        ]
+      },
+      "quiz": [
+        {
+          "t": "mcq",
+          "q": "توافق بشرط:",
+          "opts": [
+            "That works for me if we start next week.",
+            "Yes.",
+            "Ok fine."
+          ],
+          "a": 0,
+          "why": "works for me if = موافقة بشرط."
+        },
+        {
+          "t": "gap",
+          "q": "Could you do a bit better ___ the price?",
+          "a": [
+            "on"
+          ],
+          "why": "better on the price."
+        },
+        {
+          "t": "mcq",
+          "q": "تثبت الاتفاق كتابة:",
+          "opts": [
+            "Let's put the scope in writing.",
+            "I will remember.",
+            "Trust me."
+          ],
+          "a": 0,
+          "why": "in writing = مكتوب."
+        },
+        {
+          "t": "mcq",
+          "q": "معنى meet in the middle:",
+          "opts": [
+            "نقسّم الفرق",
+            "نتقابل في النص",
+            "نوقف الكلام"
+          ],
+          "a": 0,
+          "why": "meet in the middle = نقسّم الفرق."
+        }
+      ]
+    }
   ],
   exam:{title:'امتحان آخر كورس Business English', pending:true},
   ready:['أقدر أشارك في اجتماع إنجليزي من غير ما أسكت.','أكتب إيميل 5 أسطر فيه طلب وميعاد.','أقول إن فيه تأخير في رسالة قصيرة فيها حل.']
