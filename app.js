@@ -670,7 +670,7 @@ function renderLessons(){
   const lv=levelByCode(S.level);
   $('#sc-lessons').innerHTML=`
     <h1 style="margin-top:4px">Lessons</h1>
-    <p class="small muted">${lv.name} · ${lv.weeks} · ${lv.hours}</p>
+    <p class="small muted">${lv.name} · مسار Mawqif English · تحت التجربة وبيزيد</p>
     <div class="wrap" style="margin-bottom:12px">${tabs}</div>
     <div id="unit-list">${(lv.units||[]).map(u=>unitCard(lv,u)).join('')}</div>
     <div id="level-test-${lv.code}">${renderLevelTest(lv.code)}</div>`;
@@ -1179,7 +1179,7 @@ function renderLevelTest(lvCode){
       <b>اختبار ${lv.code} النهائي</b>
       <span class="chip">${sent?'✅ المهمة اتبعتت':'مهمة الفيديو شرط للإنهاء'}</span>
     </div>
-    <p class="small muted" style="margin-top:6px">قبل الاختبار: ${units.length} وحدة في المستوى. لازم تخلص وحدات المستوى كلها، وبعدين تسجّل مهمة فيديو واحدة (شرح أو شادوينج) وتبعتها.</p>
+    <p class="small muted" style="margin-top:6px">قبل الاختبار: لازم تخلص وحدات المستوى كلها، وبعدين تسجّل مهمة فيديو واحدة (شرح أو شادوينج) وتبعتها.</p>
     <div class="small" style="margin-top:8px"><b>خطوات المهمة</b>
       <ol style="margin:6px 18px 0;line-height:1.9">
         <li>اختار موضوع من آخر وحدتين درستهم.</li>
