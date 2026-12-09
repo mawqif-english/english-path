@@ -163,19 +163,26 @@ const topicOfDay=()=>TOPICS[dayNum()%TOPICS.length];
 
 /* ---------- lesson helpers ---------- */
 const ALL_LEVELS=()=>GENERAL.concat([BUSINESS]);
+/* ---- uid helpers (patched): مفتاح التقدم = uid الوحدة لو موجود، وإلا المفتاح القديم ---- */
+function ukey(lv,u){ return (u && u.uid) ? u.uid : (lv.code+'-u'+u.n); }
+function levelOfKey(k){
+  for(const L of ALL_LEVELS()){ for(const u of (L.units||[])){ if(ukey(L,u)===k) return L; } }
+  return levelByCode(String(k).split('-')[0]);
+}
+
 function levelByCode(c){ return ALL_LEVELS().find(l=>l.code===c)||GENERAL[0]; }
 function nextUnit(){
   for(const lv of ALL_LEVELS()){
     for(const u of (lv.units||[])){
       if(u.pending) continue;
-      if(!S.done[lv.code+'-u'+u.n]) return {level:lv, unit:u};
+      if(!S.done[ukey(lv,u)]) return {level:lv, unit:u};
     }
   }
   return null;
 }
 function levelProgress(lv){
   const us=(lv.units||[]).filter(u=>!u.pending);
-  const done=us.filter(u=>S.done[lv.code+'-u'+u.n]).length;
+  const done=us.filter(u=>S.done[ukey(lv,u)]).length;
   return {done, total:us.length, pct: us.length?Math.round(done/us.length*100):0};
 }
 function wherePhrase(){
@@ -670,8 +677,8 @@ function renderLessons(){
   $$('#sc-lessons [data-lv]').forEach(b=>b.onclick=()=>{ S.level=b.dataset.lv; save(); renderLessons(); });
 }
 function unitCard(lv,u){
-  if(u.pending) return `<details><summary>الوحدة ${u.n} — ${u.title} <span class="chip">لسه بيتجهز</span></summary><div class="d-body small muted">مخططة، وهتتبني بنفس شكل باقي الوحدات.</div></details>`;
-  const done=!!S.done[lv.code+'-u'+u.n];
+  if(u.pending) return '';
+  const done=!!S.done[ukey(lv,u)];
   return `<details data-unit="${lv.code}-${u.n}"><summary>${done?'✅':'▫️'} الوحدة ${u.n} — ${u.title}</summary>
     <div class="d-body">
       <p class="small muted">${u.aim||''}</p>
@@ -679,14 +686,14 @@ function unitCard(lv,u){
       <div class="wrap" style="margin:8px 0">
         <button class="btn sm" data-open="${lv.code}:${u.n}">افتح الدرس كامل</button>
         ${(typeof drillButton==='function')?drillButton(lv.code,u.n):''}
-        <button class="btn sm ${done?'soft':''}" data-done="${lv.code}-u${u.n}">${done?'✓ خلصت':'علّم كخلصت'}</button>
+        <button class="btn sm ${done?'soft':''}" data-done="${ukey(lv,u)}">${done?'✓ خلصت':'علّم كخلصت'}</button>
       </div>
     </div></details>`;
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-done]'); if(!b) return;
   const k=b.dataset.done; S.done[k]=!S.done[k]; save();
-  const lv=levelByCode(k.split('-')[0]); const pr=levelProgress(lv);
+  const lv=levelOfKey(k); const pr=levelProgress(lv);
   b.textContent=S.done[k]?'✓ خلصت':'علّم كخلصت';
   if(S.done[k]){
     speak(pick(LINES.encourage,'enc'));

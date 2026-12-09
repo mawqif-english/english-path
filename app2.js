@@ -28,7 +28,7 @@ function nextStep(){
     const lv=order[i];
     for(const u of (lv.units||[])){
       if(u.pending) continue;
-      if(!S.done[lv.code+'-u'+u.n]) return {lv:lv,u:u,idx:i};
+      if(!S.done[ukey(lv,u)]) return {lv:lv,u:u,idx:i};
     }
   }
   return null;
@@ -43,9 +43,9 @@ function pendingAhead(){
 }
 function levelDone(code){
   const lv=levelByCode(code); const us=(lv.units||[]).filter(u=>!u.pending);
-  return us.length>0 && us.every(u=>S.done[lv.code+'-u'+u.n]);
+  return us.length>0 && us.every(u=>S.done[ukey(lv,u)]);
 }
-function doneCount(lv){ return (lv.units||[]).filter(u=>!u.pending&&S.done[lv.code+'-u'+u.n]).length; }
+function doneCount(lv){ return (lv.units||[]).filter(u=>!u.pending&&S.done[ukey(lv,u)]).length; }
 function unitCount(lv){ return (lv.units||[]).filter(u=>!u.pending).length; }
 
 function openUnit(code,n){
@@ -58,7 +58,7 @@ function openUnit(code,n){
   },120);
 }
 function completeStep(code,n){
-  S.done[code+'-u'+n]=true; save();
+  const _L=levelByCode(code); const _u=(_L.units||[]).find(x=>x.n===n); S.done[ukey(_L,_u)]=true; save();
   const st=nextStep();
   const soon2=st?null:pendingAhead();
   toast(st?('✅ تمام. الخطوة اللي بعدها: الوحدة '+st.u.n+' في <bdi>'+st.lv.code+'</bdi>'):(soon2?('✅ خلّصت كل الوحدات المتاحة. وحدات <bdi>'+soon2.code+'</bdi> لسه بتتجهز.'):'🎉 خلّصت المسار كله!'));
@@ -152,7 +152,7 @@ function renderPath(){
     const pct=tc?Math.round(dc/tc*100):0;
     const units=(lv.units||[]).map(function(u){
       if(u.pending) return '';
-      const done=!!S.done[lv.code+'-u'+u.n];
+      const done=!!S.done[ukey(lv,u)];
       const isNext=st&&st.lv.code===lv.code&&st.u.n===u.n;
       const locked=!open;
       return '<div class="step '+(done?'done':'')+(isNext?' now':'')+(locked?' lock':'')+'">'
